@@ -9,7 +9,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 var(--font);-webkit-font-smoothing:antialiased}
 small{color:var(--t3);font-weight:400;font-size:.86em}
 button{font:inherit;color:inherit}
-#app{display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:var(--bar) minmax(0,1fr);height:100vh;height:100dvh}
+#app{display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:var(--bar) minmax(0,1fr) auto;height:100vh;height:100dvh}
 /* top bar */
 #bar{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
 .brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}.brand b{font-size:15px;letter-spacing:.02em}.brand span{color:var(--t3);font-size:12px}
@@ -69,8 +69,23 @@ canvas.drag{cursor:grabbing}
 .tl{flex:1;min-width:0}.tl input{width:100%;accent-color:var(--blue)}
 .tlinfo{display:flex;justify-content:space-between;font-size:11.5px;color:var(--t2);font-variant-numeric:tabular-nums}
 .speeds{background:var(--card2)}
+/* fight strip: the mobs we hit and the mobs hitting us, under the map */
+#fight{grid-column:1;grid-row:3;display:flex;align-items:stretch;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);min-width:0}
+#fight .fh{flex:none;align-self:center;font-size:12px;font-weight:620;color:var(--t2);writing-mode:horizontal-tb;width:44px;line-height:1.25}
+#fight .fh small{display:block}
+.fl{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;min-width:0;flex:1;padding-bottom:2px}
+.fm{flex:none;width:210px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 9px 8px;display:grid;gap:4px}
+.fm.el{border-color:rgba(255,214,10,.45)}.fm.hit{box-shadow:inset 3px 0 0 var(--red)}
+.fm .a{display:flex;align-items:baseline;gap:5px;min-width:0;font-size:12.5px}
+.fm .a b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.fm .en{color:var(--t3);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-3px}
+.fm .bar{height:14px}.fm .bar span{line-height:14px}
+.fm .w{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--t3);flex-wrap:wrap}
+.fm .w .who{width:17px;height:17px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;color:#111}
+.fm .w .to{color:var(--red);font-weight:600}
+.fnone{align-self:center;color:var(--t4);font-size:12px}
 /* side */
-#side{overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 14px 24px;min-height:0;contain:content}
+#side{grid-column:2;grid-row:2/4;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 14px 24px;min-height:0;contain:content}
 .card{background:var(--card);border-radius:16px;padding:12px 13px;border:1px solid var(--line);margin-bottom:10px}
 .card h2{margin:0 0 8px;font-size:13px;font-weight:620;color:var(--t2)}.card h3{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--t2)}
 .quick{display:flex;gap:6px;flex-wrap:wrap}.quick button{background:var(--card2);border:0;border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--t2);font-size:12px}
@@ -114,7 +129,8 @@ canvas.drag{cursor:grabbing}
 /* responsive */
 @media (max-width:1100px){.brand span{display:none}.search{width:min(300px,36vw)}}
 @media (max-width:900px){
-  #app{grid-template-columns:1fr;grid-template-rows:auto 64vh auto;height:auto;min-height:100vh}
+  #app{grid-template-columns:1fr;grid-template-rows:auto 64vh auto auto;height:auto;min-height:100vh}
+  #fight{grid-row:3}#side{grid-column:1;grid-row:4}.fm{width:180px}
   #bar{flex-wrap:wrap;padding:8px 12px;gap:8px}.stats{order:3;flex-basis:100%}
   #side{border-left:0;border-top:1px solid var(--line)}
   #members{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}

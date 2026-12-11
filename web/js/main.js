@@ -1,6 +1,6 @@
 // App wiring: live polling, replay, search, info strip.
 import { MapView } from "./render.js";
-import { renderMembers, renderEvents } from "./panel.js";
+import { renderMembers, renderEvents, renderFight } from "./panel.js";
 import { ORDER, SHORT, esc, hm, hms, num, sgn, setRoster } from "./util.js";
 
 const $ = id => document.getElementById(id);
@@ -55,6 +55,7 @@ function apply(L) {
   $("empty").style.display = L.members.some(m => m.pos) ? "none" : "flex";
   if (!L.members.some(m => m.pos)) $("empty").textContent = "还没有位置数据 · No positions yet";
   renderMembers(L.members, L.now, L.info);
+  renderFight(L.members, false);
   renderEvents(L.events);
   title(L.members);
   const oa = L.now - L.obs_at, la = L.now - L.mobs_at, lim = L.source === "api" ? 2 * (L.look_period || 10) + 5 : 15;
@@ -176,6 +177,7 @@ function showFrame() {
   for (let k = RP.looks.length - 1; k >= 0; k--) { const L = RP.looks[k]; if (L[0] <= t + 1) { if (t - L[0] < 20) mobs = L[1].map(o => ({ name: o[0], x: o[1], y: o[2], alive: o[3], reaction: o[4], elite: o[5], level: o[6] })); break; } }
   view.setScene({ members, mobs, trails, mobs_from: null }, { delay: 240 });
   renderMembers(members, t, null);
+  renderFight(members, true);
   renderEvents((RP.events || []).filter(e => e[0] <= t));
   title(members);
   $("scrub").value = Math.round(((t - RP.t0) / Math.max(1, RP.t1 - RP.t0)) * 1000);

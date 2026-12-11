@@ -65,3 +65,40 @@ export function renderEvents(evs) {
     : `<div class="idle">还没有死亡、跑尸、复活或换区 · No deaths, corpse runs or zone changes yet</div>`;
   if (html !== evHtml) { document.getElementById("events").innerHTML = html; evHtml = html; }
 }
+
+/* ---------- fight strip: every mob we hit or that hits us, with its HP (from the spectator stream) ---------- */
+let fightHtml = "";
+export function renderFight(members, replay) {
+  const mobs = [], find = (o, exact) => mobs.find(f => f.name === o.name && f.level === o.level &&
+    (exact ? f.hp === o.hp && f.hpMax === o.hpMax : f.hpMax === o.hpMax && f.by.size === 0));
+  const add = o => { const f = { name: o.name, zh: o.zh, hint: o.hint, level: o.level, hp: o.hp, hpMax: o.hpMax, rank: o.rank, by: new Set(), on: new Set() }; mobs.push(f); return f; };
+  for (const m of members) {
+    if (/[dgo]/.test(m.flags || "")) continue;
+    for (const o of m.attackers || []) {
+      if (!o.name || o.name === "?" || (o.hpMax && +o.hp <= 0)) continue;
+      (find(o, true) || add(o)).on.add(m.name);
+    }
+  }
+  for (const m of members) {
+    const o = m.tgt;
+    if (!o?.name || /[dgo]/.test(m.flags || "") || (o.hpMax && +o.hp <= 0) || +o.reaction >= 5 || ORDER.includes(o.name)) continue;   // heals on friends are not fights
+    if (!replay && !o.hpMax) continue;
+    const f = find(o, true) || find(o, false) || add(o);
+    f.by.add(m.name); if (o.rank) f.rank = o.rank;
+  }
+  if (!m0(members)) mobs.length = 0;
+  mobs.sort((a, b) => (b.rank === "b") - (a.rank === "b") || (b.rank === "e") - (a.rank === "e") || b.on.size - a.on.size || pct(+a.hp, +a.hpMax) - pct(+b.hp, +b.hpMax));
+  const who = (set, cls) => [...set].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))
+    .map(n => `<span class="who" style="background:${cls(n)}" title="${esc(n)}">${esc(SHORT[n] || "?")}</span>`).join("");
+  const col = n => clsOf(members.find(m => m.name === n) || {})[2];
+  const html = mobs.length ? mobs.map(f => {
+    const [a, b] = names(f), hp = pct(+f.hp, +f.hpMax), el = f.rank === "e" || f.rank === "b";
+    const bar = f.hpMax ? `<div class="bar"><i style="transform:scaleX(${hp / 100});background:${hp > 50 ? "#ff453a" : hp > 25 ? "#ff9f0a" : "#ffd60a"}"></i><span><span>${Math.round(hp)}%</span><span>${esc(f.hp)} / ${esc(f.hpMax)}</span></span></div>`
+      : `<div class="en">回放没有血量 · no HP in replay</div>`;
+    return `<div class="fm${el ? " el" : ""}${f.on.size ? " hit" : ""}"><div class="a"><span class="lv${el ? " el" : ""}">L${esc(f.level ?? "?")}${f.rank === "e" ? " 精英" : f.rank === "b" ? " 首领" : ""}</span><b>${esc(a)}</b></div>
+      ${b ? `<div class="en">${esc(b)}</div>` : ""}${bar}
+      <div class="w">${f.by.size ? `我们在打 ${who(f.by, col)}` : ""}${f.on.size ? `<span class="to">在打</span>${who(f.on, col)}` : ""}</div></div>`;
+  }).join("") : `<div class="fnone">没有战斗 · Not fighting</div>`;
+  if (html !== fightHtml) { document.getElementById("fightL").innerHTML = html; fightHtml = html; }
+}
+const m0 = members => members.some(m => m.pos);
