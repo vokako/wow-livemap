@@ -22,7 +22,7 @@ PW = {"mana": 0, "rage": 1, "focus": 2, "energy": 3}
 
 
 class Poller:
-    def __init__(self, cfg, live, zh):
+    def __init__(self, cfg, live, zh, busy=None):
         self.cfg, self.live, self.zh = cfg, live, zh
         self.poll = cfg["poll"]
         self.looks = os.path.join(cfg["cache"], "looks")
@@ -42,6 +42,7 @@ class Poller:
         self.lock = threading.Lock()
         self.mobs, self.at, self.who, self.err = [], 0.0, None, None
         self.watched, self.busy_until = 0.0, 0.0
+        self.ext_busy, self.ext_busy_t, self.ext_busy_v = busy, 0.0, False   # an --ext busy() signal, checked once a minute
         self.st_at, self.st_map, self.st_zone = 0.0, None, None
         self.cls = {c["name"]: (c.get("class") or "").upper() for c in self.chars}
 
@@ -50,7 +51,13 @@ class Poller:
         return sum(c.calls for c in self.clients.values())
 
     def period(self):
-        if time.time() < self.busy_until:
+        if self.ext_busy and time.time() - self.ext_busy_t > 60:
+            self.ext_busy_t = time.time()
+            try:
+                self.ext_busy_v = bool(self.ext_busy())
+            except Exception:  # noqa: BLE001
+                self.ext_busy_v = False
+        if time.time() < self.busy_until or self.ext_busy_v:
             return float(self.poll["busy_s"])
         return float(self.poll["watched_s"] if time.time() - self.watched < 60 else self.poll["idle_s"])
 
@@ -148,7 +155,7 @@ class Poller:
         with self.lock:
             return {"mobs": self.mobs, "at": self.at, "from": self.who, "err": self.err, "calls": self.calls,
                     "source": "obs" if self.obs_fresh(time.time()) else "api", "period": self.period(),
-                    "busy": time.time() < self.busy_until}
+                    "busy": time.time() < self.busy_until or self.ext_busy_v}
 
 
 def history(cache, t0, t1, every=6.0):

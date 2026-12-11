@@ -60,6 +60,9 @@ grid otherwise.
     python3 -u server/app.py
     # open http://127.0.0.1:8790/
 
+Your own additions (extra info cells, rows per member, your own busy signal) go in a module outside the repo:
+`python3 -u server/app.py --ext ~/my_ext.py` (or `LIVEMAP_EXT`). The hooks are listed in `server/app.py` `load_ext`.
+
 To try it without a token or a game account: `python3 -u server/demo.py` shows a made-up party (the screenshot
 above). It makes no network calls.
 

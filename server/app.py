@@ -41,6 +41,28 @@ import poller  # noqa: E402
 import zh  # noqa: E402
 
 CFG = config.load()
+
+
+def load_ext():
+    """--ext FILE.py (or LIVEMAP_EXT): your own additions, kept outside this repo. The module may define
+    setup(cfg), info(now) -> dict merged into the info strip ("cells": [[label, value, up, wide]],
+    "rows": {name: [[label, value]]}, or score fields), and busy() -> True to slow the poller (your own busy signal)."""
+    path = os.environ.get("LIVEMAP_EXT")
+    if "--ext" in sys.argv:
+        path = sys.argv[sys.argv.index("--ext") + 1]
+    if not path:
+        return None
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("livemap_ext", os.path.abspath(os.path.expanduser(path)))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if hasattr(mod, "setup"):
+        mod.setup(CFG)
+    print("livemap: extension", path, flush=True)
+    return mod
+
+
+EXT = load_ext()
 PORT = int(os.environ.get("LIVEMAP_PORT", CFG["port"]))
 CACHE = CFG["cache"]
 os.makedirs(CACHE, exist_ok=True)
@@ -50,7 +72,7 @@ OBS_DIR = [d for d in (CFG["obs_dir"], os.path.join(CACHE, "rec")) if d]   # a s
 LB = lbmod.Leaderboard(CFG["leaderboard"]) if CFG.get("leaderboard") else None
 LIVE = obs.Live(OBS_DIR, CFG["obs_dir"])
 MAPS = maps.Maps(LB, CACHE, zh)
-LOOK = poller.Poller(CFG, LIVE, zh)
+LOOK = poller.Poller(CFG, LIVE, zh, busy=getattr(EXT, "busy", None))
 CAT = catalog.Catalog(ROOT, CACHE, MAPS, zh)
 INFO = catalog.Info(LB, CACHE)
 # optional "label" per character: the page then never sees the real names (for screenshots and streams)
@@ -74,7 +96,17 @@ def live_payload():
     lk = LOOK.state()
     return {"now": now, "members": ms, "events": [list(e) for e in evs], "obs_at": obs_at, "version": ver,
             "mobs": lk["mobs"], "mobs_at": lk["at"], "mobs_from": lk["from"], "look_err": lk["err"],
-            "look_period": lk["period"], "source": lk["source"], "info": INFO.get()}
+            "look_period": lk["period"], "source": lk["source"], "info": ext_info()}
+
+
+def ext_info():
+    out = dict(INFO.get())
+    if EXT and hasattr(EXT, "info"):
+        try:
+            out.update(EXT.info(time.time()) or {})
+        except Exception as e:  # noqa: BLE001
+            out["ext_err"] = repr(e)[:160]
+    return out
 
 
 def segments():

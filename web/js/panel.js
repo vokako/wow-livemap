@@ -51,7 +51,8 @@ export function renderMembers(members, now, info) {
       rows.push(["施法 Cast", `<div class="cast"><i style="transform:scaleX(${Math.max(0.04, 1 - left / Math.max(tot, 0.1))})"></i><span>${esc(m.cast.spell)}${m.cast.target ? " → " + esc(m.cast.target) : ""} · ${left.toFixed(1)}s</span></div>`]);
     } else if (m.last && now - m.last.t < 10) rows.push(["刚放 Cast", `${esc(m.last.spell)}${m.last.target ? " → " + esc(m.last.target) : ""}`]);
     if (m.corpse && m.pos && st[2] === "g") rows.push(["跑尸 Run", `离尸体 <b>${Math.round(Math.hypot(m.corpse.x - m.pos.x, m.corpse.y - m.pos.y))}</b> 码 yd`]);
-    if (!rows.length || rows.length === 1 && d) rows.push(["位置 Zone", `${esc(m.zone_zh || "")} <small>${esc(m.zone || "")}</small>`]);
+    for (const [k, v] of info?.rows?.[name] || []) rows.push([esc(k), esc(v)]);     // rows from an --ext module
+    if (rows.length < 2) rows.push(["位置 Zone", `${esc(m.zone_zh || "")} <small>${esc(m.zone || "")}</small>`]);
     const html = rows.map(r => `<div class="row"><span class="k">${r[0]}</span><span class="v">${r[1]}</span></div>`).join("");
     if (html !== c.rowsHtml) { c.rows.innerHTML = html; c.rowsHtml = html; }
   }
