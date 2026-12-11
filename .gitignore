@@ -1,0 +1,6 @@
+config.json
+cache/
+*.token
+__pycache__/
+*.pyc
+.playwright-cli/

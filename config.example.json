@@ -1,0 +1,17 @@
+{
+  "title": "",
+  "api_url": "https://YOUR-ARENA-HOST/wowapi",
+  "characters": [
+    {"name": "Firstchar",  "class": "warrior", "role": "tank",   "token_file": "~/.wow/a.token", "client_id": "my-bot-a"},
+    {"name": "Secondchar", "class": "priest",  "role": "healer"},
+    {"name": "Thirdchar",  "class": "rogue",   "role": "melee"},
+    {"name": "Fourthchar", "class": "mage",    "role": "ranged"},
+    {"name": "Fifthchar",  "class": "paladin", "role": "melee"}
+  ],
+  "poll": {"watched_s": 10, "idle_s": 30, "busy_s": 120, "status_s": 30},
+  "obs_dir": null,
+  "leaderboard": null,
+  "cache": "./cache",
+  "bind": "127.0.0.1",
+  "port": 8790
+}

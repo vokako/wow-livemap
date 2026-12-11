@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""livemap: a live 2D map of your party for the agent arena. HTTP server, read only, no LLM.
+
+    cp config.example.json config.json   # then edit it (see README)
+    python3 -u server/app.py
+
+Routes (all GET):
+    /                     the app (web/)
+    /static/<file>        web assets
+    /api/config           the party roster for the page (names, short letters, roles)
+    /api/live             members, events, creatures around, info strip; also marks "a browser is watching"
+    /api/trails           last 15 min of positions per member
+    /vec/<file>           vector map layers (base_<map>.json, blk_<map>_<bx>_<by>.json, dng_<map>.json)
+    /api/maps             image map areas (bounds, file, zh name)
+    /img/<src>            an image map (cached on disk)
+    /api/search?q=        zones, places, flight masters, dungeons, NPCs (zh or en)
+    /api/segments         where the party was in the last 48 h (zone stays, deaths)
+    /api/replay?t0=&t1=   replay frames (positions every step s) + recorded creatures + events
+"""
+import gzip
+import json
+import mimetypes
+import os
+import re
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+WEB = os.path.join(ROOT, "web")
+sys.path.insert(0, HERE)
+import catalog  # noqa: E402
+import config  # noqa: E402
+import lb as lbmod  # noqa: E402
+import maps  # noqa: E402
+import obs  # noqa: E402
+import poller  # noqa: E402
+import zh  # noqa: E402
+
+CFG = config.load()
+PORT = int(os.environ.get("LIVEMAP_PORT", CFG["port"]))
+CACHE = CFG["cache"]
+os.makedirs(CACHE, exist_ok=True)
+obs.NAMES[:] = [c["name"] for c in CFG["characters"]]
+OBS_DIR = [d for d in (CFG["obs_dir"], os.path.join(CACHE, "rec")) if d]   # a spectator stream (optional) + our own records
+
+LB = lbmod.Leaderboard(CFG["leaderboard"]) if CFG.get("leaderboard") else None
+LIVE = obs.Live(OBS_DIR, CFG["obs_dir"])
+MAPS = maps.Maps(LB, CACHE, zh)
+LOOK = poller.Poller(CFG, LIVE, zh)
+CAT = catalog.Catalog(ROOT, CACHE, MAPS, zh)
+INFO = catalog.Info(LB, CACHE)
+ROSTER = [{"name": c["name"], "short": c["short"], "role": c.get("role")} for c in CFG["characters"]]
+_seg = {"at": 0, "v": []}
+_seg_lock = threading.Lock()
+
+
+def live_payload():
+    now = time.time()
+    LOOK.watched = now
+    ms, evs, obs_at, ver = LIVE.snapshot(now)
+    for m in ms:
+        m["zone_zh"] = zh.zone(m.get("zone"))
+        for k in ("tgt",):
+            if m.get(k):
+                m[k]["zh"], m[k]["hint"] = zh.name(m[k]["name"])
+        for a in m.get("attackers") or []:
+            a["zh"], a["hint"] = zh.name(a["name"])
+    lk = LOOK.state()
+    return {"now": now, "members": ms, "events": [list(e) for e in evs], "obs_at": obs_at, "version": ver,
+            "mobs": lk["mobs"], "mobs_at": lk["at"], "mobs_from": lk["from"], "look_err": lk["err"],
+            "look_period": lk["period"], "source": lk["source"], "info": INFO.get()}
+
+
+def segments():
+    with _seg_lock:
+        if time.time() - _seg["at"] > 30:
+            raw = obs.segments(OBS_DIR)
+            segs = []
+            for s in raw:      # zones crossed in under 3 min (flights, roads) fold into one "途经 A → B" row
+                s["zone_zh"] = zh.zone(s["zone"])
+                short = s["t1"] - s["t0"] < 180 and not s["deaths"]
+                if short and segs and segs[-1].get("via"):
+                    v = segs[-1]
+                    v["t1"] = s["t1"]
+                    v["via"].append(s)
+                elif short:
+                    segs.append({"t0": s["t0"], "t1": s["t1"], "deaths": 0, "via": [s]})
+                else:
+                    segs.append(s)
+            for v in segs:
+                if v.get("via"):
+                    ps = v.pop("via")
+                    if len(ps) == 1:
+                        v.update(zone=ps[0]["zone"], zone_zh=ps[0]["zone_zh"])
+                    else:
+                        v["zone"] = "via " + ps[0]["zone"] + " → " + ps[-1]["zone"]
+                        v["zone_zh"] = "途经 " + (ps[0]["zone_zh"] or ps[0]["zone"]) + " → " + (ps[-1]["zone_zh"] or ps[-1]["zone"])
+            _seg.update(at=time.time(), v=segs)
+        return _seg["v"]
+
+
+def replay(q):
+    now = time.time()
+    t1 = min(float(q.get("t1", [now])[0]), now)
+    t0 = max(float(q.get("t0", [t1 - 1800])[0]), t1 - 6 * 3600)
+    step = max(1.0, round((t1 - t0) / 2400, 1))          # at most about 2,400 frames
+    fr = obs.frames(OBS_DIR, t0, t1, step)
+    fr["looks"] = poller.history(CACHE, t0, t1, every=max(6.0, step))
+    fr["zones_zh"] = [zh.zone(z) for z in fr["zones"]]
+    return fr
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype, cache="no-store"):
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "") and len(body) > 1400 and not ctype.startswith("image/")
+        if gz:
+            body = gzip.compress(body, 5)
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def json(self, obj):
+        self.send(200, json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode(), "application/json; charset=utf-8")
+
+    def do_GET(self):
+        u = urllib.parse.urlsplit(self.path)
+        p, q = u.path, urllib.parse.parse_qs(u.query)
+        try:
+            if p in ("/", "/index.html"):
+                self.send(200, open(os.path.join(WEB, "index.html"), "rb").read(), "text/html; charset=utf-8")
+            elif p.startswith("/static/"):
+                fn = os.path.normpath(os.path.join(WEB, p[len("/static/"):]))
+                if not fn.startswith(WEB + os.sep) or not os.path.isfile(fn):
+                    return self.send(404, b"not found", "text/plain")
+                ct = mimetypes.guess_type(fn)[0] or "application/octet-stream"
+                if fn.endswith(".js"):
+                    ct = "text/javascript; charset=utf-8"
+                self.send(200, open(fn, "rb").read(), ct, "no-cache")
+            elif p == "/api/config":
+                self.json({"roster": ROSTER, "title": CFG.get("title") or ""})
+            elif p == "/api/live":
+                self.json(live_payload())
+            elif p == "/api/trails":
+                self.json(LIVE.trails())
+            elif p.startswith("/vec/"):            # vector map layers built by livemap/build/ (cached gzip in memory)
+                fn = os.path.basename(p[5:])
+                if not re.fullmatch(r"(base_\d|blk_\d_\d+_\d+|dng_\d+)\.json", fn):
+                    return self.send(404, b"bad name", "text/plain")
+                path = os.path.join(CACHE, "vec", fn)
+                if not os.path.exists(path):
+                    return self.send(404, b"no block", "text/plain")
+                self.send(200, open(path, "rb").read(), "application/json", "no-cache")
+            elif p == "/api/maps":
+                self.json(MAPS.areas)
+            elif p.startswith("/img/"):
+                data = MAPS.image(p[5:])
+                if data is None:
+                    return self.send(404, b"no such map", "text/plain")
+                self.send(200, data, "image/webp", "max-age=604800, immutable")
+            elif p == "/api/search":
+                self.json(CAT.search(q.get("q", [""])[0]))
+            elif p == "/api/segments":
+                self.json(segments())
+            elif p == "/api/replay":
+                self.json(replay(q))
+            elif p == "/favicon.ico":
+                self.send(204, b"", "image/x-icon", "max-age=86400")
+            else:
+                self.send(404, b"not found", "text/plain")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:  # noqa: BLE001
+            try:
+                self.send(500, repr(e)[:300].encode(), "text/plain")
+            except OSError:
+                pass
+
+
+def main():
+    threading.Thread(target=LIVE.run, daemon=True).start()
+    threading.Thread(target=LOOK.run, daemon=True).start()
+    print("livemap on http://127.0.0.1:%d/  (%d map areas, %d search items)" % (PORT, len(MAPS.areas), len(CAT.items)), flush=True)
+    srv = ThreadingHTTPServer((CFG["bind"], PORT), H)
+    srv.daemon_threads = True
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

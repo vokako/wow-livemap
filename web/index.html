@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>实时地图 Live Map</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="modulepreload" href="/static/js/render.js">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div class="brand"><b id="brandT">livemap</b><span>实时地图 · Live Map</span></div>
+    <div class="stats" id="stats"></div>
+    <div class="mode seg" role="tablist">
+      <button id="mLive" class="on" title="Live">实时 <small>Live</small></button>
+      <button id="mReplay" title="Replay">回放 <small>Replay</small></button>
+    </div>
+  </header>
+  <main id="mapwrap">
+    <canvas id="cv" aria-label="map"></canvas>
+    <div class="empty" id="empty">正在连接… Connecting…</div>
+    <div class="hud">
+      <div class="title glass">
+        <div class="z"><span id="zoneZh">—</span><small id="zoneEn"></small></div>
+        <div class="s"><span class="live" id="live"><i></i><span id="liveT">—</span></span><span id="mobT"></span></div>
+      </div>
+      <div class="search glass">
+        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <input id="q" placeholder="搜索地点、副本、NPC · Search places, dungeons, NPCs" autocomplete="off" spellcheck="false">
+        <div class="results" id="results" hidden></div>
+      </div>
+      <div class="ctl">
+        <div class="seg glass"><button id="bLocal" class="on">队伍附近 <small>Party</small></button><button id="bZone">整个区域 <small>Zone</small></button></div>
+        <div class="seg glass"><button id="bFollow" class="on">跟随 <small>Follow</small></button></div>
+        <div class="seg glass"><button id="sVec">矢量 <small>Vector</small></button><button id="sImg">图片 <small>Image</small></button></div>
+      </div>
+    </div>
+    <div class="zoom glass"><button id="zin" title="放大 Zoom in">+</button><button id="zout" title="缩小 Zoom out">−</button></div>
+    <details class="legend glass" id="legend" open>
+      <summary>图例 <small>Legend</small></summary>
+      <div class="lg">
+        <span><i class="sw" style="background:var(--red)"></i>敌对 <small>Hostile</small></span>
+        <span><i class="sw" style="background:var(--yellow)"></i>中立 <small>Neutral</small></span>
+        <span><i class="sw" style="background:var(--green)"></i>友好 <small>Friendly</small></span>
+        <span><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="rgba(255,69,58,.25)"/><circle cx="7" cy="7" r="4.5" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="7" cy="7" r="3" fill="#ff453a"/></svg>正在打的怪 <small>Fighting us</small></span>
+        <span><svg width="12" height="12"><path d="M2 2 L10 10 M10 2 L2 10" stroke="#d1d1d6" stroke-width="2"/></svg>我们打死的 <small>Killed by us</small></span>
+        <span><svg width="16" height="16"><path d="M5 5 L11 11 M11 5 L5 11" stroke="#d1d1d6" stroke-width="2"/><circle cx="8" cy="8" r="7" fill="none" stroke="#ffd60a" stroke-width="1.4"/></svg>待拾取 <small>Loot waiting</small></span>
+        <span><svg width="12" height="12"><path d="M2 2 L10 10 M10 2 L2 10" stroke="#7c7c80" stroke-width="2"/></svg>别人打死/已死 <small>Dead</small></span>
+        <span><svg width="12" height="12"><path d="M6 1 L11 6 L6 11 L1 6 Z" fill="#64d2ff"/></svg>物体 <small>Object</small></span>
+        <span><i class="sw ring"></i>精英 <small>Elite</small></span>
+        <span><svg width="28" height="10"><line x1="1" y1="5" x2="20" y2="5" stroke="#ff453a" stroke-width="2.6"/><path d="M27 5 L19 1 L19 9 Z" fill="#ff453a"/></svg>怪 → 我们：在打我们 <small>Mob hits us</small></span>
+        <span><svg width="28" height="10"><line x1="1" y1="5" x2="20" y2="5" stroke="#69ccf0" stroke-width="2" stroke-dasharray="5 3"/><path d="M27 5 L19 1 L19 9 Z" fill="#69ccf0"/></svg>我们 → 怪：职业色虚线 + 目标外圈 <small>Our target</small></span>
+        <span>✝ 尸体 <small>Corpse</small></span>
+        <span><svg width="22" height="8"><line x1="1" y1="4" x2="21" y2="4" stroke="#bf5af2" stroke-width="2" stroke-dasharray="5 4"/></svg>跑尸 <small>Corpse run</small></span>
+      </div>
+    </details>
+    <div class="tip glass" id="tip"></div>
+    <section class="player glass" id="player" hidden>
+      <button class="pp" id="pp" title="播放/暂停 Play/Pause">▶</button>
+      <div class="tl">
+        <input type="range" id="scrub" min="0" max="1000" value="0" step="1">
+        <div class="tlinfo"><span id="rpT">—</span><span id="rpRange"></span></div>
+      </div>
+      <div class="seg speeds" id="speeds">
+        <button data-s="1">1×</button><button data-s="4">4×</button><button data-s="16" class="on">16×</button><button data-s="60">60×</button>
+      </div>
+    </section>
+  </main>
+  <aside id="side">
+    <section id="rpPanel" class="card" hidden>
+      <h2>回放 <small>Replay</small></h2>
+      <div class="quick" id="quick">
+        <button data-m="30">最近 30 分钟</button><button data-m="60">1 小时</button><button data-m="180">3 小时</button><button data-m="360">6 小时</button>
+      </div>
+      <h3>行程 <small>Where the party was (last 48 h)</small></h3>
+      <div class="segs" id="segs"></div>
+    </section>
+    <section id="members"></section>
+    <section class="card ev"><h2>事件 <small>Events</small></h2><div id="events"></div></section>
+    <div class="foot" id="foot"></div>
+  </aside>
+</div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
