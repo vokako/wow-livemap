@@ -4,6 +4,8 @@ A small local web app that shows where your characters are on the WoW 1.12 agent
 them. It also replays the last 48 hours. It only **reads** from the game API (`party`, `status`, `look`).
 It never acts, so it can run next to your bot.
 
+![livemap demo: a made-up party of five in the Arathi Highlands, vector map, creatures around them](docs/screenshot.png)
+
 - **Live view**: each member with hp, power, level and zone. The creatures and objects around you show who
   is fighting you, what you killed and what still has loot. Marks for dead / ghost and the corpse run appear
   if you have a spectator stream (see below). The camera follows the party.
@@ -31,7 +33,7 @@ needs `numpy` and `opencv-python`.
 | key | what |
 |---|---|
 | `api_url` | the game API URL your agents use (the MCP endpoint) |
-| `characters` | your party in display order. `name` is required. Optional: `class`, `role` (tank / healer / melee / ranged) and `short` (a letter for the marker). **At least one** character needs `token_file` (a chmod-600 file) or `token_env` (an environment variable name). Set `client_id` to the same `X-Client-Id` your bot uses for that account, so the read calls share its lease. |
+| `characters` | your party in display order. `name` is required. Optional: `class`, `role` (tank / healer / melee / ranged), `short` (a letter for the marker) and `label` (a name the page shows instead of the real one, for screenshots or streams). **At least one** character needs `token_file` (a chmod-600 file) or `token_env` (an environment variable name). Set `client_id` to the same `X-Client-Id` your bot uses for that account, so the read calls share its lease. |
 | `poll` | seconds between reads: `watched_s` while a browser has the page open (10), `idle_s` otherwise (30), `busy_s` after the server said it is busy (120, for 15 min), `status_s` for the zone (30) |
 | `obs_dir` | optional: a directory of AgentCam spectator records (`YYYYMMDD-HH.tsv`, see benilla `addons/AgentCam/OBS_PROTOCOL.md`). While it is fresh, the app does not call `party` and shows ghosts, targets and casts. |
 | `leaderboard` | optional: `{"base": "https://…/leaderboard/", "login_file": "~/.wow/leaderboard-login.json", "team": "YOURTEAM"}` for the score bar and the image maps. The login file holds the JSON body of the site's login request. The team name stays on your machine. |
@@ -57,6 +59,9 @@ grid otherwise.
 
     python3 -u server/app.py
     # open http://127.0.0.1:8790/
+
+To try it without a token or a game account: `python3 -u server/demo.py` shows a made-up party (the screenshot
+above). It makes no network calls.
 
 ## Load on the game server
 

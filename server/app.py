@@ -53,7 +53,9 @@ MAPS = maps.Maps(LB, CACHE, zh)
 LOOK = poller.Poller(CFG, LIVE, zh)
 CAT = catalog.Catalog(ROOT, CACHE, MAPS, zh)
 INFO = catalog.Info(LB, CACHE)
-ROSTER = [{"name": c["name"], "short": c["short"], "role": c.get("role")} for c in CFG["characters"]]
+# optional "label" per character: the page then never sees the real names (for screenshots and streams)
+ALIAS = [(re.compile(r"\b%s\b" % re.escape(c["name"])), c["label"]) for c in CFG["characters"] if c.get("label")]
+ROSTER = [{"name": c.get("label") or c["name"], "short": c["short"], "role": c.get("role")} for c in CFG["characters"]]
 _seg = {"at": 0, "v": []}
 _seg_lock = threading.Lock()
 
@@ -134,7 +136,10 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def json(self, obj):
-        self.send(200, json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode(), "application/json; charset=utf-8")
+        text = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+        for rx, label in ALIAS:
+            text = rx.sub(label, text)
+        self.send(200, text.encode(), "application/json; charset=utf-8")
 
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)

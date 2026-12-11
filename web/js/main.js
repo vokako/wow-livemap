@@ -85,7 +85,7 @@ function stats(L) {
     ["平均等级 Avg level", avg ? avg.toFixed(1) : "—"],
     ["存活 Alive", `${alive} / ${ms.length}`], ["战斗中 In combat", String(fight)],
   ];
-  const html = cells.filter(c => c[1] !== "—" || !/Score|Rank|Gap/.test(c[0])).map(c => `<div class="st"><span class="k">${c[0]}</span><span class="v${c[2] ? " up" : ""}">${esc(c[1])}</span></div>`).join("");
+  const html = cells.filter(c => (c[1] !== "—" && c[1] !== "") || !/Score|Rank|Gap|Pts/.test(c[0])).map(c => `<div class="st"><span class="k">${c[0]}</span><span class="v${c[2] ? " up" : ""}">${esc(c[1])}</span></div>`).join("");
   if ($("stats")._h !== html) { $("stats").innerHTML = html; $("stats")._h = html; }
 }
 
