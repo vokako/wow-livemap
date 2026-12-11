@@ -9,7 +9,7 @@ const FONT_S = '400 10px -apple-system,BlinkMacSystemFont,"PingFang SC",system-u
 export class MapView {
   constructor(canvas, tip) {
     this.cv = canvas; this.g = canvas.getContext("2d", { alpha: false }); this.tip = tip;
-    this.vec = new VectorMap(() => this.invalidate()); this.style = localStorage.getItem("lm.style") || "vec";
+    this.vec = new VectorMap(() => { this.base = null; this.invalidate(); }); this.style = localStorage.getItem("lm.style") || "vec";
     this.areas = []; this.img = {}; this.scene = null; this.hits = []; this.pin = null;
     this.cam = { x: 0, y: 0, s: 3 }; this.goal = { x: 0, y: 0, s: 3 }; this.mapId = null;
     this.mode = "local"; this.follow = true; this.inited = false; this.dirty = true; this.raf = 0;
@@ -143,7 +143,7 @@ export class MapView {
 
   image(src) {
     let i = this.img[src];
-    if (!i) { i = new Image(); i.decoding = "async"; i.onload = () => this.invalidate(); i.src = "/img/" + src; this.img[src] = i; }
+    if (!i) { i = new Image(); i.decoding = "async"; i.onload = () => { this.base = null; this.invalidate(); }; i.src = "/img/" + src; this.img[src] = i; }
     return i.complete && i.naturalWidth ? i : null;
   }
 
@@ -155,6 +155,7 @@ export class MapView {
       c.x += (g.x - c.x) * k; c.y += (g.y - c.y) * k; c.s += (g.s - c.s) * k;
       if (Math.abs(g.x - c.x) * c.s > 0.3 || Math.abs(g.y - c.y) * c.s > 0.3 || Math.abs(g.s - c.s) / c.s > 0.002) anim = true;
     }
+    this.zooming = Math.abs(this.goal.s - this.cam.s) / this.cam.s > 0.002;
     const now = performance.now();
     for (const m of this.members()) {
       const a = this.at(m, now); this.disp[m.name] = { x: a.x, y: a.y, o: a.o, map: m.pos.map }; if (a.moving) anim = true;
@@ -172,6 +173,37 @@ export class MapView {
     else if (combat) setTimeout(() => this.invalidate(), 66);   // the combat pulse at ~15 fps, not 60
   }
 
+  /** The map under the units, from a cached bitmap: the vector / image map is drawn into an offscreen canvas with a
+   *  margin round the screen and only re-drawn when the map, zoom or data change or the view leaves the margin.
+   *  Panning (follow mode moves the camera every frame) is then one drawImage instead of thousands of path fills. */
+  drawBase(map, ref) {
+    const W = this.W, H = this.H, d = this.cv.width / Math.max(1, W), s = this.cam.s;
+    const at = ref ? ref.pos : { x: this.cam.x, y: this.cam.y };
+    const own = this.areaAt(map, at.x, at.y, ref?.zone);
+    const key = [map, this.style, this.mode, own?.src, map > 1 && ref ? Math.round((ref.pos.z || 0) / 3) : 0, W, H, d].join("|");
+    const b = this.base;
+    if (b && b.key === key) {
+      const r = s / b.s, [X, Y] = this.toS(b.x0, b.y0), w = b.W * r, h = b.H * r;
+      const scaleOk = Math.abs(r - 1) < 0.001 || (this.zooming && r > 0.85 && r < 1.18);
+      if (scaleOk && X <= 0 && Y <= 0 && X + w >= W && Y + h >= H) {
+        this.g.drawImage(b.cv, X, Y, w, h); this.vecOn = b.vecOn; return own;
+      }
+    }
+    const M = Math.round(Math.min(420, Math.max(W, H) * 0.35)), BW = W + 2 * M, BH = H + 2 * M;
+    const cv = b?.cv || document.createElement("canvas");
+    if (cv.width !== Math.round(BW * d) || cv.height !== Math.round(BH * d)) { cv.width = Math.round(BW * d); cv.height = Math.round(BH * d); }
+    const g = cv.getContext("2d", { alpha: false }); g.setTransform(d, 0, 0, d, 0, 0);
+    g.fillStyle = "#101012"; g.fillRect(0, 0, BW, BH);
+    const keep = [this.g, this.W, this.H]; this.g = g; this.W = BW; this.H = BH;
+    let ownB;
+    try { ownB = this.drawLayers(map, ref); } finally { [this.g, this.W, this.H] = keep; }
+    const [x0, y0] = (() => { this.W = BW; this.H = BH; const w = this.toW(0, 0); this.W = keep[1]; this.H = keep[2]; return w; })();
+    // a map still loading is not cached as final: draw it again next frame
+    this.base = { key: this.vecLoading ? null : key, cv, s, x0, y0, W: BW, H: BH, vecOn: this.vecOn };
+    this.g.drawImage(cv, -M, -M, BW, BH);
+    return ownB;
+  }
+
   drawLayers(map, ref) {
     const g = this.g, W = this.W, H = this.H;
     const at = ref ? ref.pos : { x: this.cam.x, y: this.cam.y };
@@ -179,7 +211,8 @@ export class MapView {
     // the continent (dim) under the party's own zone or city map
     const layers = this.areas.filter(a => a.map === map && !a.area && !a.dungeon);
     if (own) layers.push(own);
-    if (this.style === "vec" && this.vec.has(map) && this.vec.draw(g, this, map, ref)) { this.vecOn = true; return own; }
+    this.vecLoading = false;
+    if (this.style === "vec" && this.vec.has(map)) { if (this.vec.draw(g, this, map, ref)) { this.vecOn = true; return own; } this.vecLoading = true; }
     this.vecOn = false;
     let drew = false;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
@@ -250,13 +283,18 @@ export class MapView {
     const sc = this.scene; if (!sc) return;
     const ms = this.members(), map = this.mapId ?? ms[0]?.pos.map; if (map == null) return;
     const ref = ms.find(m => m.pos.map === map);
-    const own = this.drawLayers(map, ref);
+    const own = this.drawBase(map, ref);
     this.zone = { own, ref };
-    const placed = [];
-    for (const el of document.querySelectorAll(".hud>*,.legend,.zoom,.player:not([hidden])")) {
-      const r = el.getBoundingClientRect(), c = this.cv.getBoundingClientRect();
-      placed.push([r.left - c.left - 4, r.top - c.top - 4, r.right - c.left + 4, r.bottom - c.top + 4]);
+    // the HUD boxes labels must avoid: read from the DOM at most twice a second (a layout read every frame is costly)
+    const nowT = performance.now();
+    if (!this.hud || nowT - this.hud.t > 500) {
+      const c = this.cv.getBoundingClientRect(), list = [];
+      for (const el of document.querySelectorAll(".hud>*,.legend,.zoom,.player:not([hidden])")) {
+        const r = el.getBoundingClientRect(); list.push([r.left - c.left - 4, r.top - c.top - 4, r.right - c.left + 4, r.bottom - c.top + 4]);
+      }
+      this.hud = { t: nowT, list };
     }
+    const placed = this.hud.list.map(b => [...b]);
     if (this.vecOn) this.vec.labels(g, this, map, [...placed], (l, X, Y, fg, bg, pl, al) => this.pill(l, X, Y, fg, bg, pl, al));
     // trails (alpha bands: 6 strokes per member instead of one per segment)
     for (const m of ms) {
