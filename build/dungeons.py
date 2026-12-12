@@ -67,9 +67,11 @@ def wmo_tris(mpq, path):
 
 
 def place(tri, pos, rot, global_):
-    """WMO local -> world. Global WMOs of WMO-only maps sit at the origin in world coordinates."""
+    """WMO local -> world. A global WMO of a WMO-only map placed at the origin is turned by the same 180 degrees as
+    every other placement (checked on the Stockade, map 34: 4,137 spectator positions of five members all on its
+    floors; without the turn they all lay outside, mirrored through the origin)."""
     if global_ and not any(pos):
-        return tri
+        return np.stack([-tri[..., 0], -tri[..., 1], tri[..., 2]], -1)
     a = math.radians(rot[1] + 180)             # yaw: checked on 9 Deadmines spawn points (9 of 9 on a floor)
     c, s_ = math.cos(a), math.sin(a)
     x, y, z = tri[..., 0], tri[..., 1], tri[..., 2]
