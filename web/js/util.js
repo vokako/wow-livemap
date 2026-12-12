@@ -1,7 +1,7 @@
 // Shared constants and small helpers (no DOM work here).
 export const CLS = {
-  WARRIOR: ["战士", "Warrior", "#c79c6e"], PALADIN: ["圣骑士", "Paladin", "#f58cba"], ROGUE: ["盗贼", "Rogue", "#fff569"],
-  PRIEST: ["牧师", "Priest", "#f2f2f2"], MAGE: ["法师", "Mage", "#69ccf0"], HUNTER: ["猎人", "Hunter", "#abd473"],
+  WARRIOR: ["战士", "Warrior", "#d29a5c"], PALADIN: ["圣骑士", "Paladin", "#f07aa8"], ROGUE: ["盗贼", "Rogue", "#e9c94a"],
+  PRIEST: ["牧师", "Priest", "#a99cf2"], MAGE: ["法师", "Mage", "#55bdec"], HUNTER: ["猎人", "Hunter", "#abd473"],
   WARLOCK: ["术士", "Warlock", "#9482c9"], SHAMAN: ["萨满祭司", "Shaman", "#0070de"], DRUID: ["德鲁伊", "Druid", "#ff7d0a"],
 };
 // The party, from config.json via /api/config: filled in place by setRoster() (imports see the same objects).
