@@ -47,8 +47,10 @@ def load_ext():
     """--ext FILE.py (or LIVEMAP_EXT): your own additions, kept outside this repo. The module may define
     setup(cfg), info(now) -> dict merged into the info strip ("cells": [[label, value, up, wide]],
     "rows": {name: [[label, value]]}, or score fields), busy() -> True to slow the poller (your own busy signal),
-    and mobs(now) -> a list of mobs (the poller's own fields) from a source of your own, or None: while it gives
-    a list, the poller makes no `look` call and asks it every `poll.ext_mobs_s` (default 1 s)."""
+    mobs(now) -> a list of mobs (the poller's own fields) from a source of your own, or None: while it gives
+    a list, the poller makes no `look` call and asks it every `poll.ext_mobs_s` (default 1 s); and
+    members(now) -> {name: {pos, hp, hpMax, pw, pwMax, level, ...}} fresher readings of your own, laid over each
+    member's record (None or {} = keep the records)."""
     path = os.environ.get("LIVEMAP_EXT")
     if "--ext" in sys.argv:
         path = sys.argv[sys.argv.index("--ext") + 1]
@@ -88,7 +90,21 @@ def live_payload():
     now = time.time()
     LOOK.watched = now
     ms, evs, obs_at, ver = LIVE.snapshot(now)
+    over = {}
+    if EXT and hasattr(EXT, "members"):
+        try:
+            over = EXT.members(now) or {}
+        except Exception:  # noqa: BLE001
+            over = {}
     for m in ms:
+        o = over.get(m.get("name"))
+        if o:
+            o = dict(o)
+            pct = o.pop("hp_pct", None)
+            if pct is not None and "hp" not in o and m.get("hpMax"):
+                o["hp"] = round(pct * m["hpMax"] / 100)
+            m.update(o)
+            m["src"] = "ext"
         m["zone_zh"] = zh.zone(m.get("zone"))
         for k in ("tgt",):
             if m.get(k):
