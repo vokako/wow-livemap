@@ -22,7 +22,7 @@ PW = {"mana": 0, "rage": 1, "focus": 2, "energy": 3}
 
 
 class Poller:
-    def __init__(self, cfg, live, zh, busy=None):
+    def __init__(self, cfg, live, zh, busy=None, ext_mobs=None):
         self.cfg, self.live, self.zh = cfg, live, zh
         self.poll = cfg["poll"]
         self.looks = os.path.join(cfg["cache"], "looks")
@@ -45,12 +45,15 @@ class Poller:
         self.ext_busy, self.ext_busy_t, self.ext_busy_v = busy, 0.0, False   # an --ext busy() signal, checked once a minute
         self.st_at, self.st_map, self.st_zone = 0.0, None, None
         self.cls = {c["name"]: (c.get("class") or "").upper() for c in self.chars}
+        self.ext_mobs, self.ext_on, self.ext_src, self.look_logged = ext_mobs, False, None, 0.0
 
     @property
     def calls(self):
         return sum(c.calls for c in self.clients.values())
 
     def period(self):
+        if self.ext_on:
+            return float(self.poll.get("ext_mobs_s", 1.0))
         if self.ext_busy and time.time() - self.ext_busy_t > 60:
             self.ext_busy_t = time.time()
             try:
@@ -98,6 +101,9 @@ class Poller:
         if who is None:
             return
         r = self.clients[who].call("look", {})
+        self.publish(now, self.parse_look(r), who)
+
+    def parse_look(self, r):
         mobs = []
         for e in r.get("entities") or []:
             nm = e.get("name") or ""
@@ -112,8 +118,14 @@ class Poller:
                          "target": (e.get("target") or {}).get("name"), "dist": e.get("distance"),
                          "ours": e.get("loot_owner") in self.names, "looted": bool(e.get("looted")),
                          "loot": "loot" in (e.get("can") or [])})
+        return mobs
+
+    def publish(self, now, mobs, who):
         with self.lock:
             self.mobs, self.at, self.who, self.err = mobs, time.time(), who, None
+        if now - self.look_logged < 5:        # the replay file: one picture per 5 s is enough (an --ext source may give 1 a second)
+            return
+        self.look_logged = now
         fn = os.path.join(self.looks, time.strftime("%Y%m%d-%H.jsonl", time.gmtime(now)))
         with open(fn, "a") as f:
             f.write(json.dumps({"t": round(now, 1), "m": [[o["name"], o["x"], o["y"], o["alive"], o["reaction"], o["elite"], o["level"]]
@@ -127,6 +139,17 @@ class Poller:
         if not self.obs_fresh(now):
             self.party_round(now)
             self.live.poll()                  # read what we just wrote, so look knows who is alive this round
+        if self.ext_mobs:
+            try:
+                got = self.ext_mobs(now)
+            except Exception:  # noqa: BLE001
+                got = None
+            self.ext_on = isinstance(got, (list, tuple))
+            if self.ext_on:
+                src = getattr(self.ext_mobs, "source", None)
+                self.publish(now, [dict(m, **dict(zip(("zh", "hint"), self.zh.name(m.get("name") or "")))) if "zh" not in m else m
+                                   for m in got], src() if callable(src) else "ext")
+                return
         self.look_round(now)
 
     def run(self):
@@ -155,6 +178,7 @@ class Poller:
         with self.lock:
             return {"mobs": self.mobs, "at": self.at, "from": self.who, "err": self.err, "calls": self.calls,
                     "source": "obs" if self.obs_fresh(time.time()) else "api", "period": self.period(),
+                    "mob_source": "ext" if self.ext_on else "look",
                     "busy": time.time() < self.busy_until or self.ext_busy_v}
 
 

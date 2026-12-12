@@ -46,7 +46,9 @@ CFG = config.load()
 def load_ext():
     """--ext FILE.py (or LIVEMAP_EXT): your own additions, kept outside this repo. The module may define
     setup(cfg), info(now) -> dict merged into the info strip ("cells": [[label, value, up, wide]],
-    "rows": {name: [[label, value]]}, or score fields), and busy() -> True to slow the poller (your own busy signal)."""
+    "rows": {name: [[label, value]]}, or score fields), busy() -> True to slow the poller (your own busy signal),
+    and mobs(now) -> a list of mobs (the poller's own fields) from a source of your own, or None: while it gives
+    a list, the poller makes no `look` call and asks it every `poll.ext_mobs_s` (default 1 s)."""
     path = os.environ.get("LIVEMAP_EXT")
     if "--ext" in sys.argv:
         path = sys.argv[sys.argv.index("--ext") + 1]
@@ -72,7 +74,7 @@ OBS_DIR = [d for d in (CFG["obs_dir"], os.path.join(CACHE, "rec")) if d]   # a s
 LB = lbmod.Leaderboard(CFG["leaderboard"]) if CFG.get("leaderboard") else None
 LIVE = obs.Live(OBS_DIR, CFG["obs_dir"])
 MAPS = maps.Maps(LB, CACHE, zh)
-LOOK = poller.Poller(CFG, LIVE, zh, busy=getattr(EXT, "busy", None))
+LOOK = poller.Poller(CFG, LIVE, zh, busy=getattr(EXT, "busy", None), ext_mobs=getattr(EXT, "mobs", None))
 CAT = catalog.Catalog(ROOT, CACHE, MAPS, zh)
 INFO = catalog.Info(LB, CACHE)
 # optional "label" per character: the page then never sees the real names (for screenshots and streams)
@@ -96,7 +98,7 @@ def live_payload():
     lk = LOOK.state()
     return {"now": now, "members": ms, "events": [list(e) for e in evs], "obs_at": obs_at, "version": ver,
             "mobs": lk["mobs"], "mobs_at": lk["at"], "mobs_from": lk["from"], "look_err": lk["err"],
-            "look_period": lk["period"], "source": lk["source"], "info": ext_info()}
+            "look_period": lk["period"], "source": lk["source"], "mob_source": lk.get("mob_source"), "info": ext_info()}
 
 
 def ext_info():
