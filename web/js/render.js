@@ -15,6 +15,7 @@ export class MapView {
     this.mode = "local"; this.follow = true; this.inited = false; this.dirty = true; this.raf = 0;
     this.disp = {}; this.onFollow = () => {}; this.uz = 1;   // uz: the user's zoom on top of the automatic fit
     this.hist = {}; this.delay = 1100; this.lab = {}; this.mobDisp = {};
+    this.track = null; this.onTrack = () => {}; this.touch = new Map(); this.camAnim = false;
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.bind();
   }
@@ -56,7 +57,9 @@ export class MapView {
     }
     const l = h[h.length - 1]; return { x: l.x, y: l.y, o: l.o, moving: false };
   }
-  setMode(m) { this.mode = m; this.uz = 1; this.setFollow(true); this.fit(false); }
+  setMode(m) { this.mode = m; this.uz = 1; this.setTrack(null); this.setFollow(true); this.fit(false); }
+  /** Follow one member (a tap on him, on the map or in the party strip); null = the whole party. */
+  setTrack(name) { this.track = name; this.onTrack(name); if (name) { this.pinMap = null; this.setFollow(true); } this.invalidate(); }
   setFollow(v) { this.follow = v; this.onFollow(v); if (v) this.fit(false); this.invalidate(); }
   invalidate() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(t => this.frame(t)); }
 
@@ -102,6 +105,8 @@ export class MapView {
       g = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: Math.max(s, Math.min(this.W, this.H) / 3000) };
     }
     g.s *= this.uz;
+    const tm = this.track && this.mode === "local" && ms.find(m => m.name === this.track && m.pos.map === map);
+    if (tm) { const p = (useDisp && this.disp[tm.name]) || tm.pos; g.x = p.x; g.y = p.y; }
     this.goal = g; if (now || !this.inited) { this.cam = { ...g }; this.inited = true; }
     if (!useDisp) this.invalidate();
   }
@@ -115,21 +120,56 @@ export class MapView {
   }
 
   bind() {
-    const cv = this.cv; let drag = null;
-    cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false }; cv.setPointerCapture(e.pointerId); });
+    const cv = this.cv; let drag = null, pinch = null, lastTap = 0;
+    const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener("pointerdown", e => {
+      cv.setPointerCapture(e.pointerId); this.touch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touch.size === 2) {   // two fingers: pinch to zoom, around their middle
+        const [p, q] = [...this.touch.values()]; drag = null;
+        pinch = { d: Math.hypot(p.x - q.x, p.y - q.y) || 1 };
+        return;
+      }
+      drag = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false, t: performance.now() };
+    });
     cv.addEventListener("pointermove", e => {
-      const r = cv.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top;
+      const [X, Y] = local(e);
+      if (this.touch.has(e.pointerId)) this.touch.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && this.touch.size >= 2) {
+        const [p, q] = [...this.touch.values()], d = Math.hypot(p.x - q.x, p.y - q.y) || 1, r = cv.getBoundingClientRect();
+        const k = d / pinch.d; pinch.d = d;
+        if (Math.abs(k - 1) > 0.002) this.zoomAt(k, (p.x + q.x) / 2 - r.left, (p.y + q.y) / 2 - r.top);
+        return;
+      }
       if (drag) {
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; cv.classList.add("drag"); if (this.follow) this.setFollow(false); }
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; cv.classList.add("drag"); if (this.follow) this.setFollow(false); }
         if (drag.moved) { this.cam.y = drag.cy + dx / this.cam.s; this.cam.x = drag.cx + dy / this.cam.s; this.goal = { ...this.cam }; this.invalidate(); }
         return;
       }
-      this.hover(X, Y);
+      if (e.pointerType === "mouse") this.hover(X, Y);
     });
-    cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); });
-    cv.addEventListener("pointerleave", () => { this.tip.style.display = "none"; });
+    const up = e => {
+      this.touch.delete(e.pointerId);
+      if (pinch) { if (this.touch.size < 2) pinch = null; drag = null; return; }
+      if (drag && !drag.moved && e.type === "pointerup") {   // a tap / click
+        const [X, Y] = local(e), now = performance.now();
+        const hit = this.hitAt(X, Y);
+        if (hit?.name) this.setTrack(hit.name);               // on a member: follow him
+        else if (now - lastTap < 320) this.zoomAt(1.6, X, Y); // double tap: zoom in there
+        else this.hover(X, Y);                                // a mob / object: its card (touch has no hover)
+        lastTap = now;
+      }
+      drag = null; cv.classList.remove("drag");
+    };
+    cv.addEventListener("pointerup", up);
+    cv.addEventListener("pointercancel", up);
+    cv.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") this.tip.style.display = "none"; });
     cv.addEventListener("wheel", e => { e.preventDefault(); const r = cv.getBoundingClientRect(); this.zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  }
+  hitAt(X, Y) {
+    let best = null, bd = 1e9;
+    for (const h of this.hits) { const d = Math.hypot(h.X - X, h.Y - Y); if (d < h.r + 10 && d < bd) { bd = d; best = h; } }
+    return best;
   }
   hover(X, Y) {
     let best = null, bd = 1e9;
@@ -155,6 +195,7 @@ export class MapView {
       c.x += (g.x - c.x) * k; c.y += (g.y - c.y) * k; c.s += (g.s - c.s) * k;
       if (Math.abs(g.x - c.x) * c.s > 0.3 || Math.abs(g.y - c.y) * c.s > 0.3 || Math.abs(g.s - c.s) / c.s > 0.002) anim = true;
     }
+    const camAnim = anim || this.touch.size > 0;
     this.zooming = Math.abs(this.goal.s - this.cam.s) / this.cam.s > 0.002;
     const now = performance.now();
     for (const m of this.members()) {
@@ -169,7 +210,10 @@ export class MapView {
     if (this.dirty || anim) this.draw();
     this.dirty = false;
     const combat = this.members().some(m => flag(m, "c") && !flag(m, "d"));
-    if (anim) this.raf = requestAnimationFrame(() => this.frame());
+    // the camera's own glide and a finger on the map at the display's rate; units gliding and labels settling at
+    // ~30 fps (half the GPU work on a phone, and the eye does not see it at walking speed)
+    if (anim && camAnim) this.raf = requestAnimationFrame(() => this.frame());
+    else if (anim) { this.raf = -1; setTimeout(() => { this.raf = requestAnimationFrame(() => this.frame()); }, 28); }
     else if (combat) setTimeout(() => this.invalidate(), 66);   // the combat pulse at ~15 fps, not 60
   }
 
@@ -441,7 +485,7 @@ export class MapView {
           g.beginPath(); g.arc(p.X + ux * 16, p.Y + uy * 16, 1.8, 0, 7); g.fillStyle = color(m); g.fill(); } }
       this.pill(mlab(m), p.LX, p.LY, "#fff", st[2] === "g" ? "rgba(191,90,242,.88)" : st[2] === "d" ? "rgba(255,69,58,.88)" : "rgba(0,0,0,.72)", placed, "c", true);
       const c = clsOf(m);
-      this.hits.push({ X: p.X, Y: p.Y, r: 15, html: `<b>${esc(m.name)}</b><div class="en">${c[0]} ${c[1]} · L${m.level ?? "?"}</div><div class="r">${st[0]} ${st[1]}</div><div class="r">生命 HP ${m.hp ?? "?"}/${m.hpMax ?? "?"}</div>` + (m.tgt ? `<div class="r">目标 Target：${esc(m.tgt.zh || m.tgt.name)}</div>` : "") });
+      this.hits.push({ X: p.X, Y: p.Y, r: 15, name: m.name, html: `<b>${esc(m.name)}</b><div class="en">${c[0]} ${c[1]} · L${m.level ?? "?"}</div><div class="r">${st[0]} ${st[1]}</div><div class="r">生命 HP ${m.hp ?? "?"}/${m.hpMax ?? "?"}</div>` + (m.tgt ? `<div class="r">目标 Target：${esc(m.tgt.zh || m.tgt.name)}</div>` : "") });
     }
     // search pin
     if (this.pin && this.pin.map === map) {
@@ -452,7 +496,7 @@ export class MapView {
     }
     // scale bar
     const yd = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find(v => v * this.cam.s > 80) || 10000, L = yd * this.cam.s;
-    const narrow = W < 700, sx = narrow ? 14 : W - 60 - L, sy = H - (document.querySelector(".player:not([hidden])") ? 92 : 20);
+    const sx = Math.max(110, W - 64 - L), sy = H - (document.querySelector(".player:not([hidden])") ? 92 : 20);
     g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + L, sy); g.moveTo(sx, sy - 4); g.lineTo(sx, sy + 2); g.moveTo(sx + L, sy - 4); g.lineTo(sx + L, sy + 2); g.stroke();
     g.font = "600 11px system-ui"; g.fillStyle = "rgba(255,255,255,.88)"; g.fillText(`${yd} 码 yd  ·  北 N ↑`, sx, sy - 8);
   }

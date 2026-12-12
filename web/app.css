@@ -2,14 +2,14 @@
   --bg:#0b0b0d;--panel:#141416;--card:#1c1c1f;--card2:#26262a;--line:rgba(255,255,255,.07);
   --text:#f5f5f7;--t2:#c7c7cc;--t3:#8e8e93;--t4:#5a5a5f;
   --blue:#0a84ff;--green:#30d158;--red:#ff453a;--yellow:#ffd60a;--orange:#ff9f0a;--purple:#bf5af2;--teal:#64d2ff;
-  --glass:rgba(22,22,25,.8);--side:clamp(330px,25vw,430px);--bar:52px;
+  --glass:rgba(22,22,25,.9);--side:clamp(330px,25vw,430px);--bar:52px;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 var(--font);-webkit-font-smoothing:antialiased}
 small{color:var(--t3);font-weight:400;font-size:.86em}
 button{font:inherit;color:inherit}
-#app{display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:var(--bar) minmax(0,1fr) auto;height:100vh;height:100dvh}
+#app{display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:var(--bar) minmax(0,1fr) auto auto;height:100vh;height:100dvh}
 /* top bar */
 #bar{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
 .brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}.brand b{font-size:15px;letter-spacing:.02em}.brand span{color:var(--t3);font-size:12px}
@@ -27,8 +27,8 @@ button{font:inherit;color:inherit}
 #mapwrap{position:relative;overflow:hidden;background:#101012;min-height:0}
 canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 canvas.drag{cursor:grabbing}
-.glass{background:var(--glass);backdrop-filter:saturate(160%) blur(16px);-webkit-backdrop-filter:saturate(160%) blur(16px);
-  border:1px solid rgba(255,255,255,.08);box-shadow:0 8px 28px rgba(0,0,0,.32)}
+/* no backdrop blur: the map under it redraws ~30 times a second and the browser would blur it again each time */
+.glass{background:var(--glass);border:1px solid rgba(255,255,255,.08);box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .hud{position:absolute;left:14px;right:14px;top:12px;display:flex;align-items:flex-start;gap:10px;pointer-events:none;flex-wrap:wrap}
 .hud>*{pointer-events:auto}
 .title{border-radius:14px;padding:8px 14px;min-width:0}
@@ -70,22 +70,39 @@ canvas.drag{cursor:grabbing}
 .tlinfo{display:flex;justify-content:space-between;font-size:11.5px;color:var(--t2);font-variant-numeric:tabular-nums}
 .speeds{background:var(--card2)}
 /* fight strip: the mobs we hit and the mobs hitting us, under the map */
-#fight{grid-column:1;grid-row:3;display:flex;align-items:stretch;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);min-width:0}
+#fight{grid-column:1;grid-row:4;display:flex;align-items:stretch;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);min-width:0}
 #fight .fh{flex:none;align-self:center;font-size:12px;font-weight:620;color:var(--t2);writing-mode:horizontal-tb;width:44px;line-height:1.25}
 #fight .fh small{display:block}
 .fl{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;min-width:0;flex:1;padding-bottom:2px}
-.fm{flex:none;width:210px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 9px 8px;display:grid;gap:4px}
+.fm{flex:none;width:clamp(178px,19vw,224px);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px 8px;
+  display:grid;grid-template-rows:auto auto 14px auto auto;gap:3px;align-content:start}
 .fm.el{border-color:rgba(255,214,10,.45)}.fm.hit{box-shadow:inset 3px 0 0 var(--red)}
 .fm .a{display:flex;align-items:baseline;gap:5px;min-width:0;font-size:12.5px}
 .fm .a b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .fm .en{color:var(--t3);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-3px}
 .fm .bar{height:14px}.fm .bar span{line-height:14px}
-.fm .w{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--t3);flex-wrap:wrap}
+.fm .w{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--t3);min-height:18px;overflow:hidden}
+.fm .wk{flex:none;width:46px;color:var(--t3)}.fm .wk small{font-size:9.5px}.fm .wk.to{color:var(--red)}.fm .no{color:var(--t4)}
 .fm .w .who{width:17px;height:17px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;color:#111}
-.fm .w .to{color:var(--red);font-weight:600}
+
 .fnone{align-self:center;color:var(--t4);font-size:12px}
+/* party strip: the five at a glance; a tap follows that member on the map */
+#party{display:none;grid-column:1;grid-row:3;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line)}
+.pc{display:flex;gap:7px;align-items:center;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 7px;cursor:pointer;text-align:left}
+.pc.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.pc.combat{border-color:rgba(255,159,10,.55)}.pc.dead{border-color:rgba(255,69,58,.7)}.pc.ghost{border-color:rgba(191,90,242,.6)}.pc.off{opacity:.55}
+.pc .av{width:26px;height:26px;font-size:12px}
+.pi{display:grid;gap:3px;min-width:0;flex:1}
+.pn{display:flex;gap:5px;align-items:baseline;min-width:0;white-space:nowrap;overflow:hidden}
+.pn b{font-size:12px;font-weight:620;overflow:hidden;text-overflow:ellipsis}.pn small{font-size:10.5px;overflow:hidden;text-overflow:ellipsis}
+.pb{position:relative;display:block;height:9px;border-radius:4px;background:var(--card2);overflow:hidden}
+.pb.pw{height:4px}
+.pb i{position:absolute;inset:0;transform-origin:left;border-radius:4px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.pb em{position:absolute;right:4px;top:0;font:600 8.5px/9px var(--font);font-style:normal;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.pt{font-size:10.5px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt .hb{color:var(--red)}
 /* side */
-#side{grid-column:2;grid-row:2/4;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 14px 24px;min-height:0;contain:content}
+#side{grid-column:2;grid-row:2/5;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 14px 24px;min-height:0;contain:content}
 .card{background:var(--card);border-radius:16px;padding:12px 13px;border:1px solid var(--line);margin-bottom:10px}
 .card h2{margin:0 0 8px;font-size:13px;font-weight:620;color:var(--t2)}.card h3{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--t2)}
 .quick{display:flex;gap:6px;flex-wrap:wrap}.quick button{background:var(--card2);border:0;border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--t2);font-size:12px}
@@ -129,13 +146,26 @@ canvas.drag{cursor:grabbing}
 /* responsive */
 @media (max-width:1100px){.brand span{display:none}.search{width:min(300px,36vw)}}
 @media (max-width:900px){
-  #app{grid-template-columns:1fr;grid-template-rows:auto 64vh auto auto;height:auto;min-height:100vh}
-  #fight{grid-row:3}#side{grid-column:1;grid-row:4}.fm{width:180px}
+  #app{grid-template-columns:1fr;grid-template-rows:auto minmax(300px,58vh) auto auto auto;height:auto;min-height:100vh}
+  #party{display:grid;grid-row:3}#fight{grid-row:4}#side{grid-column:1;grid-row:5}.fm{width:clamp(170px,44vw,220px)}
   #bar{flex-wrap:wrap;padding:8px 12px;gap:8px}.stats{order:3;flex-basis:100%}
   #side{border-left:0;border-top:1px solid var(--line)}
   #members{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
-  .legend{display:none}.zoom{bottom:16px}
+  .legend{max-width:calc(100% - 80px);bottom:10px;left:10px;padding:5px 10px;font-size:11px}.zoom{bottom:16px}
+  .legend[open]{max-height:45%;overflow-y:auto}
   .search{width:100%;order:3}.ctl{margin-left:0}
 }
+/* a portrait phone: the five in two rows of the strip, short labels */
+@media (max-width:820px){.pn small{display:none}}
+@media (max-width:560px){
+  #party{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pn small{display:none}
+}
+/* near-square or landscape tablets (side panel beside the map, but narrow): smaller cards, map first */
+@media (min-width:901px) and (max-aspect-ratio:5/4){
+  :root{--side:clamp(280px,30vw,340px)}
+  .legend{max-width:calc(100% - 90px)}
+}
+@media (min-width:901px) and (max-height:760px){.legend:not([open]){padding:5px 10px}}
 @media (max-width:520px){.hud{left:8px;right:8px;top:8px;gap:6px}.title .z{font-size:15px}.seg button small{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

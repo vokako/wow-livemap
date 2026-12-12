@@ -1,6 +1,6 @@
 // App wiring: live polling, replay, search, info strip.
 import { MapView } from "./render.js";
-import { renderMembers, renderEvents, renderFight } from "./panel.js";
+import { renderMembers, renderEvents, renderFight, renderParty } from "./panel.js";
 import { ORDER, SHORT, esc, hm, hms, num, sgn, setRoster } from "./util.js";
 
 const $ = id => document.getElementById(id);
@@ -9,11 +9,17 @@ window.__view = view;   // for debugging in the console
 let LIVE = null, TRAILS = {}, mode = "live", RP = null, timer = 0;
 
 view.onFollow = v => $("bFollow").classList.toggle("on", v);
+view.onTrack = () => { if (LIVE && mode === "live") renderParty(LIVE.members, view.track, pick); };
+const pick = name => view.setTrack(view.track === name ? null : name);   // a second tap: the whole party again
+// the legend: open on a wide screen, closed on a small one, then as the user leaves it
+const lg = $("legend"), lgPref = localStorage.getItem("lm.legend");
+lg.open = lgPref ? lgPref === "1" : innerWidth >= 1100 && innerHeight >= 700;
+lg.addEventListener("toggle", () => localStorage.setItem("lm.legend", lg.open ? "1" : "0"));
 fetch("/api/maps").then(r => r.json()).then(a => view.setAreas(a));
 const ready = fetch("/api/config").then(r => r.json()).then(c => { setRoster(c.roster || []); if (c.title) { $("brandT").textContent = c.title; document.title = c.title + " · 实时地图 Live Map"; } });
 
 /* ---------- controls ---------- */
-$("bLocal").onclick = () => { $("bLocal").classList.add("on"); $("bZone").classList.remove("on"); view.pinMap = null; view.setMode("local"); };
+$("bLocal").onclick = () => { $("bLocal").classList.add("on"); $("bZone").classList.remove("on"); view.pinMap = null; view.setTrack(null); view.setMode("local"); };
 $("bZone").onclick = () => { $("bZone").classList.add("on"); $("bLocal").classList.remove("on"); view.pinMap = null; view.setMode("zone"); };
 const styleBtns = () => { $("sVec").classList.toggle("on", view.style === "vec"); $("sImg").classList.toggle("on", view.style !== "vec"); };
 $("sVec").onclick = () => { view.setStyle("vec"); styleBtns(); };
@@ -27,7 +33,8 @@ $("mReplay").onclick = () => setMode("replay");
 
 function setMode(m) {
   mode = m; $("mLive").classList.toggle("on", m === "live"); $("mReplay").classList.toggle("on", m === "replay");
-  $("player").hidden = m !== "replay"; $("rpPanel").hidden = m !== "replay"; $("legend").open = m !== "replay";
+  $("player").hidden = m !== "replay"; $("rpPanel").hidden = m !== "replay";
+  if (m === "replay") $("legend").open = false;
   if (m === "replay") { loadSegments(); if (!RP) loadReplay(Date.now() / 1000 - 1800, Date.now() / 1000); else showFrame(); }
   else { stopPlay(); if (LIVE) apply(LIVE); }
   view.invalidate();
@@ -55,6 +62,7 @@ function apply(L) {
   $("empty").style.display = L.members.some(m => m.pos) ? "none" : "flex";
   if (!L.members.some(m => m.pos)) $("empty").textContent = "还没有位置数据 · No positions yet";
   renderMembers(L.members, L.now, L.info);
+  renderParty(L.members, view.track, pick);
   renderFight(L.members, false);
   renderEvents(L.events);
   title(L.members);
@@ -62,7 +70,7 @@ function apply(L) {
   $("live").className = "live" + (oa > 4 * lim ? " dead" : oa > lim ? " stale" : "");
   $("liveT").textContent = !L.obs_at ? "没有位置数据 · no data" : oa >= lim ? `停在 ${Math.round(oa)} 秒前 · stale ${Math.round(oa)} s`
     : L.source === "api" ? "实时 Live · 游戏接口 API" : "实时 Live · 观战 spectator";
-  $("mobT").textContent = L.mobs_at ? `周围 ${L.mobs.length} 个单位 units · ${SHORT[L.mobs_from] || "?"} 的视野 view${la > 25 ? ` · ${Math.round(la)} s` : ""}` : "";
+  $("mobT").textContent = L.mobs_at ? `周围 ${L.mobs.length} 个单位 units · ${SHORT[L.mobs_from] ? SHORT[L.mobs_from] + " 的视野 view" : "全队视野 party view"}${la > 25 ? ` · ${Math.round(la)} s` : ""}` : "";
   $("foot").textContent = (L.source === "api" ? "数据来自游戏接口 party / look（没有观战流时没有鬼魂、目标和施法信息）。Data from the game API (no ghosts, targets or casts without a spectator stream). " : "") +
     (L.look_err ? "出错 error：" + L.look_err + " · " : "") + `每 ${L.look_period || 10} 秒读一次（没人看时更慢，服务器忙时 120 秒）。One read every ${L.look_period || 10} s (slower when nobody watches or the server is busy).`;
 }
@@ -177,6 +185,7 @@ function showFrame() {
   for (let k = RP.looks.length - 1; k >= 0; k--) { const L = RP.looks[k]; if (L[0] <= t + 1) { if (t - L[0] < 20) mobs = L[1].map(o => ({ name: o[0], x: o[1], y: o[2], alive: o[3], reaction: o[4], elite: o[5], level: o[6] })); break; } }
   view.setScene({ members, mobs, trails, mobs_from: null }, { delay: 240 });
   renderMembers(members, t, null);
+  renderParty(members, view.track, pick);
   renderFight(members, true);
   renderEvents((RP.events || []).filter(e => e[0] <= t));
   title(members);

@@ -96,9 +96,40 @@ export function renderFight(members, replay) {
     const bar = f.hpMax ? `<div class="bar"><i style="transform:scaleX(${hp / 100});background:${hp > 50 ? "#ff453a" : hp > 25 ? "#ff9f0a" : "#ffd60a"}"></i><span><span>${Math.round(hp)}%</span><span>${esc(f.hp)} / ${esc(f.hpMax)}</span></span></div>`
       : `<div class="en">回放没有血量 · no HP in replay</div>`;
     return `<div class="fm${el ? " el" : ""}${f.on.size ? " hit" : ""}"><div class="a"><span class="lv${el ? " el" : ""}">L${esc(f.level ?? "?")}${f.rank === "e" ? " 精英" : f.rank === "b" ? " 首领" : ""}</span><b>${esc(a)}</b></div>
-      ${b ? `<div class="en">${esc(b)}</div>` : ""}${bar}
-      <div class="w">${f.by.size ? `我们在打 ${who(f.by, col)}` : ""}${f.on.size ? `<span class="to">在打</span>${who(f.on, col)}` : ""}</div></div>`;
+      <div class="en">${b ? esc(b) : "&nbsp;"}</div>${bar}
+      <div class="w"><span class="wk">打它 <small>by</small></span>${f.by.size ? who(f.by, col) : `<span class="no">—</span>`}</div>
+      <div class="w"><span class="wk to">它打 <small>hits</small></span>${f.on.size ? who(f.on, col) : `<span class="no">—</span>`}</div></div>`;
   }).join("") : `<div class="fnone">没有战斗 · Not fighting</div>`;
   if (html !== fightHtml) { document.getElementById("fightL").innerHTML = html; fightHtml = html; }
 }
 const m0 = members => members.some(m => m.pos);
+
+/* ---------- party strip: the five at a glance (phones / portrait, where the cards are far below) ---------- */
+const pcells = {};
+export function renderParty(members, track, onPick) {
+  const box = document.getElementById("party"); if (!box) return;
+  const by = Object.fromEntries(members.map(m => [m.name, m]));
+  for (const name of ORDER) {
+    const m = by[name]; if (!m) continue;
+    let c = pcells[name];
+    if (!c) {
+      const n = el(`<button class="pc" type="button"><span class="av"></span><span class="pi"><span class="pn"><b></b><small></small></span>
+        <span class="pb hp"><i></i><em></em></span><span class="pb pw"><i></i></span><span class="pt"></span></span></button>`);
+      const q = x => n.querySelector(x);
+      c = pcells[name] = { n, av: q(".av"), b: q(".pn b"), s: q(".pn small"), hp: q(".hp i"), hpN: q(".hp em"), pw: q(".pw i"), t: q(".pt") };
+      c.av.textContent = SHORT[name] || "?"; c.b.textContent = name;
+      n.onclick = () => onPick(name);
+      box.appendChild(n);
+    }
+    const cl = clsOf(m), st = status(m), hp = pct(m.hp, m.hpMax), pw = PW[m.pwType || 0] || PW[0];
+    set(c.n, "className", "pc " + st[3] + (track === name ? " on" : ""));
+    c.av.style.background = cl[2];
+    set(c.s, "textContent", `${cl[0]} · L${m.level ?? "?"}`);
+    c.hp.style.transform = `scaleX(${hp / 100})`; c.hp.style.background = hp > 50 ? "#30d158" : hp > 25 ? "#ffd60a" : "#ff453a";
+    set(c.hpN, "textContent", `${Math.round(hp)}%`);
+    c.pw.style.transform = `scaleX(${pct(m.pw, m.pwMax) / 100})`; c.pw.style.background = pw[2];
+    const at = (m.attackers || []).length;
+    const tg = m.tgt?.name ? `→ ${names(m.tgt)[0]}${m.tgt.hpMax ? " " + Math.round(pct(+m.tgt.hp, +m.tgt.hpMax)) + "%" : ""}` : st[0];
+    set(c.t, "innerHTML", (at ? `<b class="hb">${at}</b> ` : "") + esc(tg));
+  }
+}
