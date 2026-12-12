@@ -140,13 +140,18 @@ let planHtml = null;
 export function renderPlan(pl) {
   const card = document.getElementById("planCard"), t = document.getElementById("planT");
   pl = pl || {};
-  const now = pl.now || pl.engine?.replace(/^.*现在：/, "") || "";
+  const now = pl.book_now || pl.now || pl.engine?.replace(/^.*现在：/, "") || "";
   if (t) set(t, "textContent", now ? "· " + now : "");
   const rows = [];
   if (pl.stage) rows.push(["阶段 Stage", `<b>${esc(pl.stage)}</b>`]);
   if (pl.goal) rows.push(["目标 Goal", esc(pl.goal)]);
   if (pl.now) rows.push(["现在 Now", `<b>${esc(pl.now)}</b>`]);
   if (pl.engine) rows.push(["引擎 Engine", esc(pl.engine)]);
+  if (pl.book_steps?.length) {
+    const i = (pl.book_step || 1) - 1;
+    rows.push(["路书 Book", `<b>${esc(pl.book || "")}</b> · 第 ${pl.book_step}/${pl.book_of} 步 · ${esc(pl.book_state || "")}${pl.book_why ? ` · <span style="color:var(--orange)">${esc(pl.book_why)}</span>` : ""}
+      <ol class="steps book">${pl.book_steps.map((x, k) => `<li class="${k < i ? "done" : k === i ? "cur" : ""}">${esc(x)}</li>`).join("")}</ol>`]);
+  }
   if (pl.next?.length) rows.push(["下一步 Next", `<ol class="steps">${pl.next.map(x => `<li>${esc(x)}</li>`).join("")}</ol>`]);
   if (pl.why) rows.push(["为什么 Why", esc(pl.why)]);
   const html = rows.length ? `<h2>计划 <small>Plan</small>${pl.driver ? `<span class="badge f">${esc(pl.driver)}</span>` : ""}</h2>` +

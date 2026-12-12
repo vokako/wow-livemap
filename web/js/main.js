@@ -36,6 +36,7 @@ $("searchIc").addEventListener("click", () => { $("searchBox").classList.add("op
 $("q").addEventListener("focus", () => $("searchBox").classList.add("open"));
 $("q").addEventListener("blur", () => setTimeout(() => { if (!$("q").value) $("searchBox").classList.remove("open"); }, 200));
 $("sheetBtn").onclick = () => document.body.classList.toggle("sheet");
+$("sheetBtn2").onclick = () => document.body.classList.toggle("sheet");
 document.querySelector(".title").addEventListener("click", () => { if (innerWidth <= 900) document.body.classList.add("sheet"); });
 $("sheetClose").onclick = () => document.body.classList.remove("sheet");
 $("mLive").onclick = () => setMode("live");

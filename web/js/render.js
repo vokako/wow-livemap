@@ -345,10 +345,11 @@ export class MapView {
       if (k.map != null && k.map !== map) continue;
       const [X, Y] = this.toS(k.x, k.y), r = Math.max(10, (k.r || 0) * this.cam.s);
       if (X < -r - 50 || Y < -r - 50 || X > W + r + 50 || Y > H + r + 50) continue;
-      g.setLineDash([7, 5]); g.lineWidth = 2; g.strokeStyle = "rgba(10,132,255,.85)"; g.fillStyle = "rgba(10,132,255,.07)";
+      const c = k.bad ? "255,69,58" : "10,132,255";   // bad = a place to keep out of (red), else a goal / meeting point
+      g.setLineDash(k.bad ? [4, 4] : [7, 5]); g.lineWidth = k.bad ? 1.5 : 2; g.strokeStyle = `rgba(${c},.8)`; g.fillStyle = `rgba(${c},${k.bad ? .1 : .07})`;
       g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
-      g.beginPath(); g.arc(X, Y, 4, 0, 7); g.fillStyle = "#0a84ff"; g.fill();
-      if (k.label) this.pill([k.label, ""], X, Y - Math.min(r, 60) - 12, "#fff", "rgba(10,132,255,.9)", placed, "c", true);
+      if (!k.bad) { g.beginPath(); g.arc(X, Y, 4, 0, 7); g.fillStyle = "#0a84ff"; g.fill(); }
+      if (k.label && (!k.bad || r > 18)) this.pill([k.label, ""], X, Y - Math.min(r, 60) - 12, "#fff", `rgba(${c},.9)`, placed, "c", !k.bad);
     }
     // trails (alpha bands: 6 strokes per member instead of one per segment)
     for (const m of ms) {
