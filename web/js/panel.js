@@ -158,4 +158,24 @@ export function renderPlan(pl) {
     rows.map(r => `<div class="row"><span class="k">${r[0]}</span><span class="v wrap">${r[1]}</span></div>`).join("") +
     (pl.t ? `<div class="pfoot">${esc(pl.by || "")} 更新于 ${hms(pl.t)}</div>` : "") : "";
   if (html !== planHtml) { card.innerHTML = html; card.hidden = !html; planHtml = html; }
+  renderBookOverlay(pl);
 }
+
+/* the route book over the map, half see-through (user 17:43): its steps, the current one marked; a tap folds it */
+let bookHtml = null;
+function renderBookOverlay(pl) {
+  const ov = document.getElementById("bookOv"); if (!ov) return;
+  const st = pl.book_steps || [], i = (pl.book_step || 1) - 1;
+  const folded = localStorage.getItem("lm.bookFold") === "1";
+  const html = !st.length ? "" : `<div class="bh"><b>路书</b> ${esc(pl.book || "")} · ${pl.book_step}/${pl.book_of} · ${esc(pl.book_state || "")}<span class="bt">${folded ? "▾" : "▴"}</span></div>` +
+    (folded ? `<div class="bs cur">${esc(st[i] || "")}</div>` :
+      `<ol>${st.map((x, k) => `<li class="${k < i ? "done" : k === i ? "cur" : ""}">${esc(x)}</li>`).join("")}</ol>`) +
+    (pl.book_why ? `<div class="bw">${esc(pl.book_why)}</div>` : "");
+  if (html !== bookHtml) { ov.innerHTML = html; ov.hidden = !html; bookHtml = html; }
+  const hud = document.querySelector(".hud");
+  if (hud && !ov.hidden) { const t = hud.getBoundingClientRect().bottom - ov.parentElement.getBoundingClientRect().top + 8; ov.style.top = Math.round(t) + "px"; }
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest("#bookOv")) return;
+  localStorage.setItem("lm.bookFold", localStorage.getItem("lm.bookFold") === "1" ? "0" : "1"); bookHtml = null;
+});

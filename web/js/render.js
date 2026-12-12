@@ -333,7 +333,7 @@ export class MapView {
     const nowT = performance.now();
     if (!this.hud || nowT - this.hud.t > 500) {
       const c = this.cv.getBoundingClientRect(), list = [];
-      for (const el of document.querySelectorAll(".hud>*,.legend,.zoom,.player:not([hidden])")) {
+      for (const el of document.querySelectorAll(".hud>*,.legend,.zoom,.player:not([hidden]),.bookov:not([hidden])")) {
         const r = el.getBoundingClientRect(); list.push([r.left - c.left - 4, r.top - c.top - 4, r.right - c.left + 4, r.bottom - c.top + 4]);
       }
       this.hud = { t: nowT, list };
