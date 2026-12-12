@@ -340,6 +340,30 @@ export class MapView {
     }
     const placed = this.hud.list.map(b => [...b]);
     if (this.vecOn) this.vec.labels(g, this, map, [...placed], (l, X, Y, fg, bg, pl, al) => this.pill(l, X, Y, fg, bg, pl, al));
+    // the route book ahead (user 17:50): from the party through each coming step's places, faint and dashed;
+    // the current step's places in blue, later ones grey, each with its step number
+    if ((sc.route || []).length) {
+      const lead = ms.find(m => m.pos.map === map && m.role === "tank") || ms.find(m => m.pos.map === map);
+      const d0 = lead && (this.disp[lead.name] || lead.pos);
+      const P = sc.route.map(q => ({ q, s: this.toS(q.x, q.y) }));
+      g.save(); g.setLineDash([3, 6]); g.lineWidth = 2; g.lineCap = "round";
+      g.beginPath();
+      if (d0) { const [X0, Y0] = this.toS(d0.x, d0.y); g.moveTo(X0, Y0); } else g.moveTo(P[0].s[0], P[0].s[1]);
+      for (const p of P) g.lineTo(p.s[0], p.s[1]);
+      g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 4; g.stroke();
+      g.strokeStyle = "rgba(235,235,245,.55)"; g.lineWidth = 2; g.stroke();
+      g.restore();
+      let last = null;
+      for (const p of P) {
+        const [X, Y] = p.s, col = p.q.cur ? "10,132,255" : "200,200,210";
+        if (X < -60 || Y < -60 || X > W + 60 || Y > H + 60) continue;
+        if (p.q.r > 0) { const r = p.q.r * this.cam.s; g.setLineDash([5, 6]); g.lineWidth = 1.5; g.strokeStyle = `rgba(${col},.6)`; g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke(); g.setLineDash([]); }
+        g.beginPath(); g.arc(X, Y, 8, 0, 7); g.fillStyle = `rgba(${col},${p.q.cur ? .9 : .55})`; g.fill();
+        g.lineWidth = 1.5; g.strokeStyle = "rgba(0,0,0,.6)"; g.stroke();
+        if (last !== p.q.step) { g.fillStyle = "#fff"; g.font = "700 10px system-ui"; g.textAlign = "center"; g.fillText(String(p.q.step), X, Y + 3.5); g.textAlign = "start"; }
+        last = p.q.step;
+      }
+    }
     // the plan's marks: a dashed ring and its label (a goal area, a meeting point)
     for (const k of sc.marks || []) {
       if (k.map != null && k.map !== map) continue;

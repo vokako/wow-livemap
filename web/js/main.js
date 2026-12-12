@@ -69,7 +69,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) poll
 
 function apply(L) {
   const sc = { members: L.members, mobs: L.mobs, trails: TRAILS, mobs_from: L.mobs_from,
-    marks: [...(L.plan?.marks || []), ...(L.plan?.engine_marks || [])] };
+    marks: [...(L.plan?.marks || []), ...(L.plan?.engine_marks || [])], route: L.plan?.book_route || [] };
   view.setScene(sc);
   $("empty").style.display = L.members.some(m => m.pos) ? "none" : "flex";
   if (!L.members.some(m => m.pos)) $("empty").textContent = "还没有位置数据 · No positions yet";
