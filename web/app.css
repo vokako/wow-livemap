@@ -24,7 +24,7 @@ button{font:inherit;color:inherit}
 .seg button.on{background:rgba(255,255,255,.14);color:var(--text)}
 .seg button:hover:not(.on){color:var(--text)}
 /* map */
-#mapwrap{position:relative;overflow:hidden;background:#101012;min-height:0}
+#mapwrap{position:relative;overflow:hidden;background:#101012;min-height:0;grid-column:1;grid-row:2}
 canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 canvas.drag{cursor:grabbing}
 /* no backdrop blur: the map under it redraws ~30 times a second and the browser would blur it again each time */
@@ -163,7 +163,10 @@ canvas.drag{cursor:grabbing}
   .brand{display:none}
   .st{padding:2px 8px;border-radius:8px}.st .k{font-size:9.5px}.st .v{font-size:12.5px}
   .mode button{padding:5px 8px}.mode button small{display:none}
-  #mapwrap{grid-row:2}
+  /* the map and the floating fights share one cell: both placed explicitly (an auto-placed map would move to a
+     new column the moment a fight appears) */
+  #mapwrap{grid-row:2;grid-column:1}
+  #fight{grid-column:1}
   .hud{left:8px;right:8px;top:8px;gap:6px;flex-wrap:nowrap}
   .title{padding:6px 10px;border-radius:12px;flex:0 1 auto;min-width:0}
   .title .z{font-size:14px;display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis}
