@@ -150,7 +150,7 @@ export function renderPlan(pl) {
   if (pl.book_steps?.length) {
     const i = (pl.book_step || 1) - 1;
     rows.push(["路书 Book", `<b>${esc(pl.book || "")}</b> · 第 ${pl.book_step}/${pl.book_of} 步 · ${esc(pl.book_state || "")}${pl.book_why ? ` · <span style="color:var(--orange)">${esc(pl.book_why)}</span>` : ""}
-      <ol class="steps book">${pl.book_steps.map((x, k) => `<li class="${k < i ? "done" : k === i ? "cur" : ""}">${esc(x)}</li>`).join("")}</ol>`]);
+      <ol class="steps book">${pl.book_steps.map((x, k) => k < i - 1 || k > i + 3 ? "" : `<li value="${k + 1}" class="${k < i ? "done" : k === i ? "cur" : ""}">${esc(x)}</li>`).join("")}</ol>`]);
   }
   if (pl.next?.length) rows.push(["下一步 Next", `<ol class="steps">${pl.next.map(x => `<li>${esc(x)}</li>`).join("")}</ol>`]);
   if (pl.why) rows.push(["为什么 Why", esc(pl.why)]);
@@ -161,15 +161,19 @@ export function renderPlan(pl) {
   renderBookOverlay(pl);
 }
 
-/* the route book over the map, half see-through (user 17:43): its steps, the current one marked; a tap folds it */
+/* the route book over the map, half see-through (user 17:43); a window around the current step, not the whole book
+   (user 18:02): 1 done step, the current one, 3 coming; folded = the current step only. Folded by default on phones. */
 let bookHtml = null;
 function renderBookOverlay(pl) {
   const ov = document.getElementById("bookOv"); if (!ov) return;
   const st = pl.book_steps || [], i = (pl.book_step || 1) - 1;
-  const folded = localStorage.getItem("lm.bookFold") === "1";
-  const html = !st.length ? "" : `<div class="bh"><b>路书</b> ${esc(pl.book || "")} · ${pl.book_step}/${pl.book_of} · ${esc(pl.book_state || "")}<span class="bt">${folded ? "▾" : "▴"}</span></div>` +
+  const f = localStorage.getItem("lm.bookFold"), folded = f === null ? matchMedia("(max-width:560px)").matches : f === "1";
+  const a = Math.max(0, i - 1), b = Math.min(st.length, i + 4);
+  const li = k => `<li value="${k + 1}" class="${k < i ? "done" : k === i ? "cur" : ""}">${esc(st[k])}</li>`;
+  const html = !st.length ? "" : `<div class="bh"><b>路书</b> ${pl.book_step}/${pl.book_of} · ${esc(pl.book_state || "")}<span class="bt">${folded ? "展开 ▾" : "收起 ▴"}</span></div>` +
     (folded ? `<div class="bs cur">${esc(st[i] || "")}</div>` :
-      `<ol>${st.map((x, k) => `<li class="${k < i ? "done" : k === i ? "cur" : ""}">${esc(x)}</li>`).join("")}</ol>`) +
+      `<ol>${Array.from({ length: b - a }, (_, j) => li(a + j)).join("")}</ol>` +
+      (b < st.length ? `<div class="bm">还有 ${st.length - b} 步 · 最后：${esc(st[st.length - 1])}</div>` : "")) +
     (pl.book_why ? `<div class="bw">${esc(pl.book_why)}</div>` : "");
   if (html !== bookHtml) { ov.innerHTML = html; ov.hidden = !html; bookHtml = html; }
   const hud = document.querySelector(".hud");
@@ -177,5 +181,6 @@ function renderBookOverlay(pl) {
 }
 document.addEventListener("click", e => {
   if (!e.target.closest("#bookOv")) return;
-  localStorage.setItem("lm.bookFold", localStorage.getItem("lm.bookFold") === "1" ? "0" : "1"); bookHtml = null;
+  const f = localStorage.getItem("lm.bookFold"), folded = f === null ? matchMedia("(max-width:560px)").matches : f === "1";
+  localStorage.setItem("lm.bookFold", folded ? "0" : "1"); bookHtml = null;
 });

@@ -62,7 +62,7 @@ canvas.drag{cursor:grabbing}
 .legend[open] summary{margin-bottom:5px}
 .lg{display:flex;gap:6px 14px;flex-wrap:wrap}.lg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .sw{width:9px;height:9px;border-radius:50%;display:inline-block}.sw.ring{background:transparent;box-shadow:0 0 0 2px var(--yellow)}
-.bookov{position:absolute;left:14px;top:80px;z-index:2;max-width:min(420px,calc(100% - 90px));background:rgba(16,16,20,.55);
+.bookov{position:absolute;left:14px;top:80px;z-index:2;max-width:min(380px,calc(100% - 90px));background:rgba(16,16,20,.55);
   border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:7px 11px 8px;font-size:11.5px;color:var(--t2);cursor:pointer;
   -webkit-user-select:none;user-select:none}
 .bookov[hidden]{display:none}
@@ -72,6 +72,8 @@ canvas.drag{cursor:grabbing}
 .bookov li.done{color:var(--t4);text-decoration:line-through}.bookov li.cur{color:#fff;font-weight:600}.bookov li.cur::marker{color:var(--blue)}
 .bookov .bs.cur{color:#fff;font-weight:600;margin-top:3px}
 .bookov .bw{margin-top:4px;color:var(--orange)}
+.bookov .bm{margin-top:3px;color:var(--t4);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bookov li{overflow-wrap:anywhere}.bookov .bt{color:var(--t4);font-size:10.5px}
 .tip{position:absolute;pointer-events:none;border-radius:12px;padding:9px 11px;font-size:12px;min-width:160px;max-width:280px;display:none;z-index:5}
 .tip b{font-size:13px}.tip .en{color:var(--t3);font-size:11.5px}.tip .r{color:var(--t2);margin-top:3px}
 .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:14px;pointer-events:none}
