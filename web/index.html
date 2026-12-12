@@ -25,12 +25,16 @@
         <div class="z"><span id="zoneZh">—</span><small id="zoneEn"></small></div>
         <div class="s"><span class="live" id="live"><i></i><span id="liveT">—</span></span><span id="mobT"></span></div>
       </div>
-      <div class="search glass">
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <div class="search glass" id="searchBox">
+        <svg id="searchIc" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
         <input id="q" placeholder="搜索地点、副本、NPC · Search places, dungeons, NPCs" autocomplete="off" spellcheck="false">
         <div class="results" id="results" hidden></div>
       </div>
-      <div class="ctl">
+      <button class="hb glass" id="moreBtn" title="视图 View" aria-label="视图 View">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button class="hb glass" id="sheetBtn" title="详情 Details" aria-label="详情 Details">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <div class="ctl" id="ctl">
         <div class="seg glass"><button id="bLocal" class="on">队伍附近 <small>Party</small></button><button id="bZone">整个区域 <small>Zone</small></button></div>
         <div class="seg glass"><button id="bFollow" class="on">跟随 <small>Follow</small></button></div>
         <div class="seg glass"><button id="sVec">矢量 <small>Vector</small></button><button id="sImg">图片 <small>Image</small></button></div>
@@ -70,6 +74,7 @@
   <section id="party" aria-label="队伍 Party"></section>
   <section id="fight" aria-label="fight"><div class="fh">战斗 <small>Fight</small></div><div class="fl" id="fightL"></div></section>
   <aside id="side">
+    <button class="grab" id="sheetClose" aria-label="收起 Close"><i></i></button>
     <section id="rpPanel" class="card" hidden>
       <h2>回放 <small>Replay</small></h2>
       <div class="quick" id="quick">

@@ -28,6 +28,15 @@ styleBtns();
 $("bFollow").onclick = () => { view.pinMap = null; view.setFollow(!view.follow); };
 $("zin").onclick = () => view.zoomAt(1.4, view.W / 2, view.H / 2);
 $("zout").onclick = () => view.zoomAt(1 / 1.4, view.W / 2, view.H / 2);
+/* phones: the view menu, the search icon and the details sheet keep the map free */
+const hud = document.querySelector(".hud");
+$("moreBtn").onclick = e => { e.stopPropagation(); hud.classList.toggle("more"); };
+$("ctl").addEventListener("click", e => { if (e.target.closest("button")) setTimeout(() => hud.classList.remove("more"), 150); });
+$("searchIc").addEventListener("click", () => { $("searchBox").classList.add("open"); $("q").focus(); });
+$("q").addEventListener("focus", () => $("searchBox").classList.add("open"));
+$("q").addEventListener("blur", () => setTimeout(() => { if (!$("q").value) $("searchBox").classList.remove("open"); }, 200));
+$("sheetBtn").onclick = () => document.body.classList.toggle("sheet");
+$("sheetClose").onclick = () => document.body.classList.remove("sheet");
 $("mLive").onclick = () => setMode("live");
 $("mReplay").onclick = () => setMode("replay");
 

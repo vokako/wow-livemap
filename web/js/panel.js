@@ -101,6 +101,7 @@ export function renderFight(members, replay) {
       <div class="w"><span class="wk to">它打 <small>hits</small></span>${f.on.size ? who(f.on, col) : `<span class="no">—</span>`}</div></div>`;
   }).join("") : `<div class="fnone">没有战斗 · Not fighting</div>`;
   if (html !== fightHtml) { document.getElementById("fightL").innerHTML = html; fightHtml = html; }
+  document.getElementById("fight").classList.toggle("none", !mobs.length);
 }
 const m0 = members => members.some(m => m.pos);
 
