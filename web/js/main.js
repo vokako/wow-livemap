@@ -1,6 +1,6 @@
 // App wiring: live polling, replay, search, info strip.
 import { MapView } from "./render.js";
-import { renderMembers, renderEvents, renderFight, renderParty } from "./panel.js";
+import { renderMembers, renderEvents, renderFight, renderParty, renderPlan } from "./panel.js";
 import { ORDER, SHORT, esc, hm, hms, num, sgn, setRoster } from "./util.js";
 
 const $ = id => document.getElementById(id);
@@ -36,6 +36,7 @@ $("searchIc").addEventListener("click", () => { $("searchBox").classList.add("op
 $("q").addEventListener("focus", () => $("searchBox").classList.add("open"));
 $("q").addEventListener("blur", () => setTimeout(() => { if (!$("q").value) $("searchBox").classList.remove("open"); }, 200));
 $("sheetBtn").onclick = () => document.body.classList.toggle("sheet");
+document.querySelector(".title").addEventListener("click", () => { if (innerWidth <= 900) document.body.classList.add("sheet"); });
 $("sheetClose").onclick = () => document.body.classList.remove("sheet");
 $("mLive").onclick = () => setMode("live");
 $("mReplay").onclick = () => setMode("replay");
@@ -66,12 +67,14 @@ async function pollTrails() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 
 function apply(L) {
-  const sc = { members: L.members, mobs: L.mobs, trails: TRAILS, mobs_from: L.mobs_from };
+  const sc = { members: L.members, mobs: L.mobs, trails: TRAILS, mobs_from: L.mobs_from,
+    marks: [...(L.plan?.marks || []), ...(L.plan?.engine_marks || [])] };
   view.setScene(sc);
   $("empty").style.display = L.members.some(m => m.pos) ? "none" : "flex";
   if (!L.members.some(m => m.pos)) $("empty").textContent = "还没有位置数据 · No positions yet";
   renderMembers(L.members, L.now, L.info);
   renderParty(L.members, view.track, pick);
+  renderPlan(L.plan);
   renderFight(L.members, false);
   renderEvents(L.events);
   title(L.members);

@@ -49,6 +49,7 @@ def load_ext():
     "rows": {name: [[label, value]]}, or score fields), busy() -> True to slow the poller (your own busy signal),
     mobs(now) -> a list of mobs (the poller's own fields) from a source of your own, or None: while it gives
     a list, the poller makes no `look` call and asks it every `poll.ext_mobs_s` (default 1 s); and
+    plan(now) -> {key: value} laid over the plan card (e.g. "engine": what an engine does now, "engine_marks");
     members(now) -> {name: {pos, hp, hpMax, pw, pwMax, level, ...}} fresher readings of your own, laid over each
     member's record (None or {} = keep the records)."""
     path = os.environ.get("LIVEMAP_EXT")
@@ -114,7 +115,44 @@ def live_payload():
     lk = LOOK.state()
     return {"now": now, "members": ms, "events": [list(e) for e in evs], "obs_at": obs_at, "version": ver,
             "mobs": lk["mobs"], "mobs_at": lk["at"], "mobs_from": lk["from"], "look_err": lk["err"],
-            "look_period": lk["period"], "source": lk["source"], "mob_source": lk.get("mob_source"), "info": ext_info()}
+            "look_period": lk["period"], "source": lk["source"], "mob_source": lk.get("mob_source"), "info": ext_info(),
+            "plan": plan_payload(now)}
+
+
+# ---- the plan: what the party is doing and what comes next, in words the viewer reads; set by whoever plans
+# (POST /api/plan from this machine only), plus what an --ext plan(now) adds (e.g. an engine's own goal).
+PLAN_FILE = os.path.join(CACHE, "plan.json")
+PLAN_KEYS = ("stage", "now", "next", "goal", "why", "by", "marks")
+try:
+    PLAN = json.load(open(PLAN_FILE))
+except (OSError, ValueError):
+    PLAN = {}
+
+
+def set_plan(d):
+    """merge: a key with null clears it; 'next' is a list of short steps; 'marks' [{x, y, r, map, label}]"""
+    for k in PLAN_KEYS:
+        if k in d:
+            if d[k] in (None, "", []):
+                PLAN.pop(k, None)
+            else:
+                PLAN[k] = d[k]
+    PLAN["t"] = time.time()
+    tmp = PLAN_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(PLAN, f, ensure_ascii=False)
+    os.replace(tmp, PLAN_FILE)
+    return PLAN
+
+
+def plan_payload(now):
+    out = dict(PLAN)
+    if EXT and hasattr(EXT, "plan"):
+        try:
+            out.update(EXT.plan(now) or {})
+        except Exception:  # noqa: BLE001
+            pass
+    return out
 
 
 def ext_info():
@@ -191,6 +229,21 @@ class H(BaseHTTPRequestHandler):
             text = rx.sub(label, text)
         self.send(200, text.encode(), "application/json; charset=utf-8")
 
+    def do_POST(self):
+        # the plan, from this machine only: a request that came through a proxy (X-Forwarded-For) is refused too
+        if urllib.parse.urlsplit(self.path).path != "/api/plan":
+            return self.send(404, b"not found", "text/plain")
+        if self.client_address[0] not in ("127.0.0.1", "::1") or self.headers.get("X-Forwarded-For") or self.headers.get("Via"):
+            return self.send(403, b"local only", "text/plain")
+        try:
+            n = min(int(self.headers.get("Content-Length") or 0), 20000)
+            d = json.loads(self.rfile.read(n) or b"{}")
+            if not isinstance(d, dict):
+                raise ValueError("an object")
+        except ValueError as e:
+            return self.send(400, ("bad plan: %s" % e).encode(), "text/plain")
+        self.json(set_plan(d))
+
     def do_GET(self):
         u = urllib.parse.urlsplit(self.path)
         p, q = u.path, urllib.parse.parse_qs(u.query)
@@ -209,6 +262,8 @@ class H(BaseHTTPRequestHandler):
                 self.json({"roster": ROSTER, "title": CFG.get("title") or ""})
             elif p == "/api/live":
                 self.json(live_payload())
+            elif p == "/api/plan":
+                self.json(plan_payload(time.time()))
             elif p == "/api/trails":
                 self.json(LIVE.trails())
             elif p.startswith("/vec/"):            # vector map layers built by livemap/build/ (cached gzip in memory)

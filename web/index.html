@@ -22,7 +22,7 @@
     <div class="empty" id="empty">正在连接… Connecting…</div>
     <div class="hud">
       <div class="title glass">
-        <div class="z"><span id="zoneZh">—</span><small id="zoneEn"></small></div>
+        <div class="z"><span id="zoneZh">—</span><small id="zoneEn"></small><span class="pnow" id="planT"></span></div>
         <div class="s"><span class="live" id="live"><i></i><span id="liveT">—</span></span><span id="mobT"></span></div>
       </div>
       <div class="search glass" id="searchBox">
@@ -75,6 +75,7 @@
   <section id="fight" aria-label="fight"><div class="fh">战斗 <small>Fight</small></div><div class="fl" id="fightL"></div></section>
   <aside id="side">
     <button class="grab" id="sheetClose" aria-label="收起 Close"><i></i></button>
+    <section id="planCard" class="card plan" hidden></section>
     <section id="rpPanel" class="card" hidden>
       <h2>回放 <small>Replay</small></h2>
       <div class="quick" id="quick">

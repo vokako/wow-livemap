@@ -134,3 +134,23 @@ export function renderParty(members, track, onPick) {
     set(c.t, "innerHTML", (at ? `<b class="hb">${at}</b> ` : "") + esc(tg));
   }
 }
+
+/* ---------- the plan: what the party does now and next, in words (set by whoever plans + an engine's line) ---------- */
+let planHtml = null;
+export function renderPlan(pl) {
+  const card = document.getElementById("planCard"), t = document.getElementById("planT");
+  pl = pl || {};
+  const now = pl.now || pl.engine?.replace(/^.*现在：/, "") || "";
+  if (t) set(t, "textContent", now ? "· " + now : "");
+  const rows = [];
+  if (pl.stage) rows.push(["阶段 Stage", `<b>${esc(pl.stage)}</b>`]);
+  if (pl.goal) rows.push(["目标 Goal", esc(pl.goal)]);
+  if (pl.now) rows.push(["现在 Now", `<b>${esc(pl.now)}</b>`]);
+  if (pl.engine) rows.push(["引擎 Engine", esc(pl.engine)]);
+  if (pl.next?.length) rows.push(["下一步 Next", `<ol class="steps">${pl.next.map(x => `<li>${esc(x)}</li>`).join("")}</ol>`]);
+  if (pl.why) rows.push(["为什么 Why", esc(pl.why)]);
+  const html = rows.length ? `<h2>计划 <small>Plan</small>${pl.driver ? `<span class="badge f">${esc(pl.driver)}</span>` : ""}</h2>` +
+    rows.map(r => `<div class="row"><span class="k">${r[0]}</span><span class="v wrap">${r[1]}</span></div>`).join("") +
+    (pl.t ? `<div class="pfoot">${esc(pl.by || "")} 更新于 ${hms(pl.t)}</div>` : "") : "";
+  if (html !== planHtml) { card.innerHTML = html; card.hidden = !html; planHtml = html; }
+}
