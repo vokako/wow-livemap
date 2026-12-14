@@ -340,6 +340,26 @@ export class MapView {
     }
     const placed = this.hud.list.map(b => [...b]);
     if (this.vecOn) this.vec.labels(g, this, map, [...placed], (l, X, Y, fg, bg, pl, al) => this.pill(l, X, Y, fg, bg, pl, al));
+    // a grinding loop (plan.loop): the tour the party walks round, a closed dashed line with small arrows and the turn
+    // order, so the ground reads as a path with a band, not as one big circle
+    if ((sc.loop || []).length > 1) {
+      const P = sc.loop.map(q => this.toS(q.x, q.y));
+      g.save(); g.lineCap = "round"; g.lineJoin = "round"; g.setLineDash([8, 6]);
+      g.beginPath(); P.forEach(([X, Y], i) => i ? g.lineTo(X, Y) : g.moveTo(X, Y)); g.closePath();
+      g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 5; g.stroke();
+      g.strokeStyle = "rgba(100,210,255,.8)"; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]);
+      for (let i = 0; i < P.length; i++) {
+        const [X, Y] = P[i], [X2, Y2] = P[(i + 1) % P.length], a = Math.atan2(Y2 - Y, X2 - X), mx = (X + X2) / 2, my = (Y + Y2) / 2;
+        if (Math.hypot(X2 - X, Y2 - Y) > 40) {
+          g.beginPath(); g.moveTo(mx + 6 * Math.cos(a), my + 6 * Math.sin(a));
+          g.lineTo(mx + 6 * Math.cos(a + 2.5), my + 6 * Math.sin(a + 2.5)); g.lineTo(mx + 6 * Math.cos(a - 2.5), my + 6 * Math.sin(a - 2.5));
+          g.closePath(); g.fillStyle = "rgba(100,210,255,.9)"; g.fill();
+        }
+        g.beginPath(); g.arc(X, Y, 7, 0, 7); g.fillStyle = "rgba(20,60,90,.9)"; g.fill(); g.lineWidth = 1.5; g.strokeStyle = "rgba(100,210,255,.9)"; g.stroke();
+        g.fillStyle = "#fff"; g.font = "700 9px system-ui"; g.textAlign = "center"; g.fillText(String(i + 1), X, Y + 3); g.textAlign = "start";
+      }
+      g.restore();
+    }
     // the route book ahead (user 17:50): from the party through each coming step's places, faint and dashed;
     // the current step's places in blue, later ones grey, each with its step number
     if ((sc.route || []).length) {
@@ -369,6 +389,9 @@ export class MapView {
       if (k.map != null && k.map !== map) continue;
       const [X, Y] = this.toS(k.x, k.y), r = Math.max(10, (k.r || 0) * this.cam.s);
       if (X < -r - 50 || Y < -r - 50 || X > W + r + 50 || Y > H + r + 50) continue;
+      if (k.soft) {   // one disc of a ground's shape: a faint fill only (many overlap; their union reads as the area)
+        g.beginPath(); g.arc(X, Y, r, 0, 7); g.fillStyle = "rgba(10,132,255,.06)"; g.fill(); continue;
+      }
       const c = k.bad ? "255,69,58" : "10,132,255";   // bad = a place to keep out of (red), else a goal / meeting point
       g.setLineDash(k.bad ? [4, 4] : [7, 5]); g.lineWidth = k.bad ? 1.5 : 2; g.strokeStyle = `rgba(${c},.8)`; g.fillStyle = `rgba(${c},${k.bad ? .1 : .07})`;
       g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
