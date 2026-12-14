@@ -1,5 +1,5 @@
 // Side panel: one card per member, built once and then updated in place (no innerHTML churn every second).
-import { ORDER, SHORT, ROLE, PW, clsOf, pct, esc, hms, status, names } from "./util.js";
+import { ORDER, SHORT, ROLE, PW, clsOf, pct, esc, hms, num, status, names } from "./util.js";
 
 const cards = {};
 
@@ -12,12 +12,12 @@ function build(name) {
     <div class="bars">
       <div class="bar hp"><i></i><span><span>生命 HP</span><span class="n"></span></span></div>
       <div class="bar pw"><i></i><span><span class="k"></span><span class="n"></span></span></div>
-      <div class="xp"><i></i></div>
+      <div class="bar xp"><i></i><span><span>经验 XP</span><span class="n"></span></span></div>
     </div>
     <div class="rows"></div></div>`);
   const q = s => n.querySelector(s);
   const c = { n, av: q(".av"), nm: q(".nm b"), sub: q(".nm small"), badge: q(".badge"), hpI: q(".hp i"), hpN: q(".hp .n"),
-    pwI: q(".pw i"), pwK: q(".pw .k"), pwN: q(".pw .n"), xp: q(".xp"), xpI: q(".xp i"), rows: q(".rows"), rowsHtml: "" };
+    pwI: q(".pw i"), pwK: q(".pw .k"), pwN: q(".pw .n"), xp: q(".xp"), xpI: q(".xp i"), xpN: q(".xp .n"), rows: q(".rows"), rowsHtml: "" };
   c.nm.textContent = name; c.av.textContent = SHORT[name] || "?";
   document.getElementById("members").appendChild(n);
   return c;
@@ -38,7 +38,8 @@ export function renderMembers(members, now, info) {
     set(c.hpN, "textContent", `${m.hp ?? "?"} / ${m.hpMax ?? "?"}`);
     c.pwI.style.transform = `scaleX(${pct(m.pw, m.pwMax) / 100})`; c.pwI.style.background = pw[2];
     set(c.pwK, "textContent", `${pw[0]} ${pw[1]}`); set(c.pwN, "textContent", m.pwMax ? `${m.pw ?? "?"} / ${m.pwMax}` : "—");
-    c.xp.style.display = m.xpMax ? "" : "none"; c.xpI.style.transform = `scaleX(${pct(m.xp, m.xpMax) / 100})`; c.xp.title = `经验 XP ${m.xp} / ${m.xpMax}`;
+    c.xp.style.display = m.xpMax ? "" : "none"; c.xpI.style.transform = `scaleX(${pct(m.xp, m.xpMax) / 100})`;
+    if (m.xpMax) set(c.xpN, "textContent", `${num(m.xp)} / ${num(m.xpMax)} · 还差 ${num(m.xpMax - m.xp)}`);   // the user 14:25: numbers on the xp bar
     const rows = [];
     if (m.tgt?.name) {
       const [a] = names(m.tgt), r = m.tgt.rank;
@@ -115,9 +116,9 @@ export function renderParty(members, track, onPick) {
     let c = pcells[name];
     if (!c) {
       const n = el(`<button class="pc" type="button"><span class="av"></span><span class="pi"><span class="pn"><b></b><small></small></span>
-        <span class="pb hp"><i></i><em></em></span><span class="pb pw"><i></i></span><span class="pt"></span></span></button>`);
+        <span class="pb hp"><i></i><em></em></span><span class="pb pw"><i></i></span><span class="pb px"><i></i></span><span class="pt"></span></span></button>`);
       const q = x => n.querySelector(x);
-      c = pcells[name] = { n, av: q(".av"), b: q(".pn b"), s: q(".pn small"), hp: q(".hp i"), hpN: q(".hp em"), pw: q(".pw i"), t: q(".pt") };
+      c = pcells[name] = { n, av: q(".av"), b: q(".pn b"), s: q(".pn small"), hp: q(".hp i"), hpN: q(".hp em"), pw: q(".pw i"), px: q(".px i"), pxB: q(".px"), t: q(".pt") };
       c.av.textContent = SHORT[name] || "?"; c.b.textContent = name;
       n.onclick = () => onPick(name);
       box.appendChild(n);
@@ -129,6 +130,7 @@ export function renderParty(members, track, onPick) {
     c.hp.style.transform = `scaleX(${hp / 100})`; c.hp.style.background = hp > 50 ? "#30d158" : hp > 25 ? "#ffd60a" : "#ff453a";
     set(c.hpN, "textContent", `${Math.round(hp)}%`);
     c.pw.style.transform = `scaleX(${pct(m.pw, m.pwMax) / 100})`; c.pw.style.background = pw[2];
+    c.px.style.transform = `scaleX(${pct(m.xp, m.xpMax) / 100})`; c.pxB.title = m.xpMax ? `经验 ${num(m.xp)} / ${num(m.xpMax)} · 还差 ${num(m.xpMax - m.xp)}` : "";
     const at = (m.attackers || []).length;
     const tg = m.tgt?.name ? `→ ${names(m.tgt)[0]}${m.tgt.hpMax ? " " + Math.round(pct(+m.tgt.hp, +m.tgt.hpMax)) + "%" : ""}` : st[0];
     set(c.t, "innerHTML", (at ? `<b class="hb">${at}</b> ` : "") + esc(tg));
