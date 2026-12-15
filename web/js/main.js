@@ -219,3 +219,23 @@ function startPlay() {
 function stopPlay() { playing = false; $("pp").textContent = "▶"; clearInterval(playTimer); }
 
 ready.finally(() => { poll(); pollTrails(); });
+
+/* keep the screen on (user 14:24 Dec 15: like a video): the Screen Wake Lock API; the lock drops whenever the page is
+   hidden, so it is asked again on return while the switch is on. The choice is remembered. */
+const awakeBtn = document.getElementById("bAwake");
+let wakeLock = null;
+async function wakeOn() {
+  if (!("wakeLock" in navigator)) { awakeBtn.title = "此浏览器不支持屏幕常亮 Not supported by this browser"; return false; }
+  try { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); return true; }
+  catch { return false; }
+}
+function awakeShow(on) { awakeBtn.classList.toggle("on", on); awakeBtn.setAttribute("aria-pressed", on ? "true" : "false"); }
+awakeBtn.onclick = async () => {
+  const on = localStorage.getItem("lm.awake") !== "1";
+  localStorage.setItem("lm.awake", on ? "1" : "0");
+  if (on) awakeShow(await wakeOn()); else { try { await wakeLock?.release(); } catch {} wakeLock = null; awakeShow(false); }
+};
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && localStorage.getItem("lm.awake") === "1" && !wakeLock) awakeShow(await wakeOn());
+});
+if (localStorage.getItem("lm.awake") === "1") wakeOn().then(ok => awakeShow(ok || localStorage.getItem("lm.awake") === "1"));
