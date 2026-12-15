@@ -120,6 +120,8 @@ canvas.drag{cursor:grabbing}
 .pb em{position:absolute;right:4px;top:0;font:600 8.5px/9px var(--font);font-style:normal;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .pt{font-size:10.5px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pt .hb{color:var(--red)}
+.av.ride{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px #ffd60a}   /* mounted: a gold ring round the avatar */
+.pc.ride{border-color:rgba(255,214,10,.5)}
 .pc.more{order:9;flex-direction:column;justify-content:center;align-items:center;gap:2px;color:var(--t2);min-width:44px;padding:4px}
 .pc.more .ml{font-size:10.5px}
 .steps.book li.done{color:var(--t4);text-decoration:line-through}.steps.book li.cur{color:var(--text);font-weight:600}
@@ -143,7 +145,7 @@ canvas.drag{cursor:grabbing}
 .nm small{font-size:11.5px}
 .badge{margin-left:auto;font-size:11px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--card2);color:var(--t2);white-space:nowrap}
 .badge.c{background:rgba(255,159,10,.16);color:var(--orange)}.badge.d{background:rgba(255,69,58,.16);color:var(--red)}
-.badge.g{background:rgba(191,90,242,.16);color:var(--purple)}.badge.o{color:var(--t3)}.badge.f{background:rgba(100,210,255,.14);color:var(--teal)}
+.badge.g{background:rgba(191,90,242,.16);color:var(--purple)}.badge.m{background:rgba(255,214,10,.16);color:var(--yellow,#ffd60a)}.badge.o{color:var(--t3)}.badge.f{background:rgba(100,210,255,.14);color:var(--teal)}
 .bars{margin-top:10px;display:grid;gap:5px}
 .bar{position:relative;height:16px;border-radius:6px;background:var(--card2);overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:left;border-radius:6px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}

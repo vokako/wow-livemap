@@ -533,6 +533,11 @@ export class MapView {
       g.lineWidth = 3.2; g.strokeStyle = "rgba(0,0,0,.55)"; g.beginPath(); g.arc(X, Y, R + 4.2, 0, 7); g.stroke();
       g.strokeStyle = hp > 0.5 ? "#30d158" : hp > 0.25 ? "#ffd60a" : "#ff453a"; g.beginPath(); g.arc(X, Y, R + 4.2, -Math.PI / 2, -Math.PI / 2 + hp * 2 * Math.PI); g.stroke();
       g.fillStyle = dead ? "#ff453a" : "#111"; g.font = "700 12px system-ui"; g.textAlign = "center"; g.fillText(dead ? "✕" : SHORT[m.name], X, Y + 4.2); g.textAlign = "left";
+      if (m.mount && !dead) {   // riding: a gold ring outside the hp ring and a small horse at its lower right
+        g.lineWidth = 1.6; g.strokeStyle = "#ffd60a"; g.beginPath(); g.arc(X, Y, R + 7.5, 0, 7); g.stroke();
+        g.beginPath(); g.arc(X + R + 4, Y + R + 3, 7.5, 0, 7); g.fillStyle = "rgba(0,0,0,.8)"; g.fill();
+        g.font = "10px system-ui"; g.textAlign = "center"; g.fillText("🐎", X + R + 4, Y + R + 6.5); g.textAlign = "left";
+      }
       g.globalAlpha = 1;
     }
     for (const p of pts) {

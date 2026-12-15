@@ -38,6 +38,7 @@ export function status(m) {
   if (f.includes("d")) return ["死亡", "Dead", "d", "dead"];
   if (f.includes("c")) return ["战斗中", "In combat", "c", "combat"];
   if ((m.speed || 0) > 12) return ["飞行中", "Flying", "f", ""];
+  if (m.mount) return [(m.speed || 0) > 2 ? "骑马赶路" : "骑在马上", (m.speed || 0) > 2 ? "Riding" : "Mounted", "m", "ride"];
   if ((m.speed || 0) > 2) return ["移动中", "Moving", "", ""];
   return ["空闲", "Idle", "", ""];
 }

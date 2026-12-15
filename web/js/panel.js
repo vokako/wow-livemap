@@ -133,7 +133,8 @@ export function renderParty(members, track, onPick) {
     c.px.style.transform = `scaleX(${pct(m.xp, m.xpMax) / 100})`; c.pxB.title = m.xpMax ? `经验 ${num(m.xp)} / ${num(m.xpMax)} · 还差 ${num(m.xpMax - m.xp)}` : "";
     const at = (m.attackers || []).length;
     const tg = m.tgt?.name ? `→ ${names(m.tgt)[0]}${m.tgt.hpMax ? " " + Math.round(pct(+m.tgt.hp, +m.tgt.hpMax)) + "%" : ""}` : st[0];
-    set(c.t, "innerHTML", (at ? `<b class="hb">${at}</b> ` : "") + esc(tg));
+    set(c.t, "innerHTML", (m.mount ? `<span class="rd" title="${esc(m.mount)}">🐎</span> ` : "") + (at ? `<b class="hb">${at}</b> ` : "") + esc(tg));
+    c.av.classList.toggle("ride", !!m.mount);
   }
 }
 
