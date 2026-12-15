@@ -446,13 +446,20 @@ export class MapView {
     const mobs = sc.mobs || [];
     const atk = new Set(ms.flatMap(m => (m.attackers || []).map(x => x.name)));
     const tgt = new Set(ms.map(m => m.tgt?.name).filter(Boolean));
-    const near = (name, m) => { let b = null, bd = 1e9; for (const o of mobs) { if (o.name !== name || !o.alive) continue; const d = Math.hypot(o.x - m.pos.x, o.y - m.pos.y); if (d < bd) { bd = d; b = o; } } return bd < 70 ? b : null; };
+    const near = (name, m, max = 70) => { let b = null, bd = 1e9; for (const o of mobs) { if (o.name !== name || !o.alive) continue; const d = Math.hypot(o.x - m.pos.x, o.y - m.pos.y); if (d < bd) { bd = d; b = o; } } return bd < max ? b : null; };
     // who hits whom: collected now, drawn on top of the dots (arrows, see arrow())
     const fights = [];
     for (const p of pts) {
       const m = p.m;
-      for (const x of m.attackers || []) { const o = near(x.name, m); if (o) fights.push({ kind: "in", o: this.mobDisp[o._k] || o, p }); }
-      if (m.tgt?.name && !/[dg]/.test(m.flags || "")) { const o = near(m.tgt.name, m); if (o) fights.push({ kind: "out", o: this.mobDisp[o._k] || o, p, c: color(m) }); }
+      // by id when the feed has ids (member.gid / tgt_id, mob.id / target_id): the mob that really hits him, the one he
+      // really targets; by name only without ids, and then only a near one (a same-named mob elsewhere is not it)
+      if (m.gid && mobs.some(o => o.target_id)) {
+        for (const o of mobs) if (o.alive && o.target_id === m.gid) fights.push({ kind: "in", o: this.mobDisp[o._k] || o, p });
+      } else for (const x of m.attackers || []) { const o = near(x.name, m, 40); if (o) fights.push({ kind: "in", o: this.mobDisp[o._k] || o, p }); }
+      if (m.tgt?.name && !/[dg]/.test(m.flags || "")) {
+        const o = m.tgt_id ? mobs.find(q => q.alive && String(q.id) === m.tgt_id) : near(m.tgt.name, m, 40);
+        if (o) fights.push({ kind: "out", o: this.mobDisp[o._k] || o, p, c: color(m) });
+      }
     }
     const labels = [];
     for (const o of mobs) {
