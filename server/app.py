@@ -145,8 +145,15 @@ def set_plan(d):
     return PLAN
 
 
+# a hand-set plan goes stale when nobody re-posts it: older than LIVEMAP_PLAN_STALE_H hours (default 3) its words are
+# not shown (an engine's own lines from --ext still are), so the card never shows a stage long left behind
+PLAN_STALE_S = float(os.environ.get("LIVEMAP_PLAN_STALE_H", "3")) * 3600
+
+
 def plan_payload(now):
     out = dict(PLAN)
+    if now - float(out.get("t") or 0) > PLAN_STALE_S:
+        out = {"plan_old_h": round((now - float(out.get("t") or 0)) / 3600, 1)} if out.get("t") else {}
     if EXT and hasattr(EXT, "plan"):
         try:
             out.update(EXT.plan(now) or {})
