@@ -153,6 +153,7 @@ export function renderPlan(pl) {
   if (pl.book_steps?.length) {
     const i = (pl.book_step || 1) - 1;
     rows.push(["路书 Book", `<b>${esc(pl.book || "")}</b> · 第 ${pl.book_step}/${pl.book_of} 步 · ${esc(pl.book_state || "")}${pl.book_why ? ` · <span style="color:var(--orange)">${esc(pl.book_why)}</span>` : ""}
+${pl.book_next ? `<div class="bm">${esc(pl.book_next)}</div>` : ""}
       <ol class="steps book">${pl.book_steps.map((x, k) => k < i - 1 || k > i + 3 ? "" : `<li value="${k + 1}" class="${k < i ? "done" : k === i ? "cur" : ""}">${esc(x)}</li>`).join("")}</ol>`]);
   }
   if (pl.next?.length) rows.push(["下一步 Next", `<ol class="steps">${pl.next.map(x => `<li>${esc(x)}</li>`).join("")}</ol>`]);
@@ -179,7 +180,8 @@ function renderBookOverlay(pl) {
     (v === "fold" ? `<div class="bs cur">${esc(st[i] || "")}</div>` :
       `<ol class="${v}">${Array.from({ length: b - a }, (_, j) => li(a + j)).join("")}</ol>` +
       (b < st.length ? `<div class="bm">还有 ${st.length - b} 步 · 最后：${esc(st[st.length - 1])}</div>` : "")) +
-    (pl.book_why ? `<div class="bw">${esc(pl.book_why)}</div>` : "");
+    (pl.book_why ? `<div class="bw">${esc(pl.book_why)}</div>` : "") +
+    (pl.book_next ? `<div class="bm">${esc(pl.book_next)}</div>` : "");
   if (html !== bookHtml) {
     ov.innerHTML = html; ov.hidden = !html; bookHtml = html;
     const cur = ov.querySelector("ol.all li.cur"); if (cur) cur.scrollIntoView({ block: "nearest" });
