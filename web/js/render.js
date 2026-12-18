@@ -2,6 +2,7 @@
 // (scene, camera, pointer) and animates only while the camera eases or a member is in combat.
 import { SHORT, color, clsOf, names, esc, REACT, status, flag } from "./util.js";
 import { VectorMap } from "./vector.js";
+const ROUTE_JUMP_YD = 1500;  // a route step farther than this from the one before lies on another map (a door, a portal)
 
 const FONT = '500 11px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif';
 const FONT_S = '400 10px -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif';
@@ -365,7 +366,15 @@ export class MapView {
     if ((sc.route || []).length) {
       const lead = ms.find(m => m.pos.map === map && m.role === "tank") || ms.find(m => m.pos.map === map);
       const d0 = lead && (this.disp[lead.name] || lead.pos);
-      const P = sc.route.map(q => ({ q, s: this.toS(q.x, q.y) }));
+      // a route crosses a door or a portal: its next places are another map's coordinates, drawn here they would be
+      // a long false line across this map; the route stops at the first jump over ROUTE_JUMP_YD from the place before
+      const keep = []; let prev = d0 || null;
+      for (const q of sc.route) {
+        if (prev && Math.hypot(q.x - prev.x, q.y - prev.y) > ROUTE_JUMP_YD) break;
+        keep.push(q); prev = q;
+      }
+      const P = keep.map(q => ({ q, s: this.toS(q.x, q.y) }));
+      if (P.length) {
       g.save(); g.setLineDash([3, 6]); g.lineWidth = 2; g.lineCap = "round";
       g.beginPath();
       if (d0) { const [X0, Y0] = this.toS(d0.x, d0.y); g.moveTo(X0, Y0); } else g.moveTo(P[0].s[0], P[0].s[1]);
@@ -382,6 +391,7 @@ export class MapView {
         g.lineWidth = 1.5; g.strokeStyle = "rgba(0,0,0,.6)"; g.stroke();
         if (last !== p.q.step) { g.fillStyle = "#fff"; g.font = "700 10px system-ui"; g.textAlign = "center"; g.fillText(String(p.q.step), X, Y + 3.5); g.textAlign = "start"; }
         last = p.q.step;
+      }
       }
     }
     // the plan's marks: a dashed ring and its label (a goal area, a meeting point)
