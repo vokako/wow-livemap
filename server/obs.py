@@ -16,7 +16,9 @@ TRAIL_S = 900
 
 def files(dirs):
     dirs = [dirs] if isinstance(dirs, str) else [d for d in dirs if d]
-    return sorted((f for d in dirs for f in glob.glob(os.path.join(d, "*.tsv"))), key=lambda f: (os.path.basename(f), f))
+    # only the party's own hourly files (YYYYMMDD-HH.tsv); other .tsv files in the same folder are ignored
+    return sorted((f for d in dirs for f in glob.glob(os.path.join(d, "[0-9]" * 8 + "-[0-9][0-9].tsv"))),
+                  key=lambda f: (os.path.basename(f), f))
 
 
 def file_span(fn):
