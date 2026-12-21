@@ -43,7 +43,7 @@ export function renderMembers(members, now, info) {
     const rows = [];
     if (m.tgt?.name) {
       const [a] = names(m.tgt), r = m.tgt.rank;
-      rows.push(["目标 Target", `<span class="lv${r === "e" || r === "b" ? " el" : ""}">L${esc(m.tgt.level)}${r === "e" ? " 精英" : r === "b" ? " 首领" : ""}</span><b>${esc(a)}</b>${m.tgt.zh ? ` <small>${esc(m.tgt.name)}</small>` : ""} · ${Math.round(pct(+m.tgt.hp, +m.tgt.hpMax))}%`]);
+      rows.push(["目标 Target", `<span class="lv${r === "e" || r === "b" ? " el" : ""}">L${esc(m.tgt.level)}${r === "e" ? " 精英" : r === "b" ? " 首领" : ""}</span><b>${esc(a)}</b>${m.tgt.zh ? ` <small>${esc(m.tgt.name)}</small>` : ""} · ${+m.tgt.hp > 0 ? Math.round(pct(+m.tgt.hp, +m.tgt.hpMax)) + "%" : "已死 dead"}`]);
     }
     const at = m.attackers || [];
     if (at.length) rows.push(["被攻击 Hit by", `<b style="color:var(--red)">${at.length}</b> · ${at.map(x => esc(x.zh || x.name)).join("、")}`]);

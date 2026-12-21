@@ -464,17 +464,22 @@ export class MapView {
       // by id when the feed has ids (member.gid / tgt_id, mob.id / target_id): the mob that really hits him, the one he
       // really targets; by name only without ids, and then only a near one (a same-named mob elsewhere is not it)
       if (m.gid && mobs.some(o => o.target_id)) {
-        for (const o of mobs) if (o.alive && o.target_id === m.gid) fights.push({ kind: "in", o: this.mobDisp[o._k] || o, p });
-      } else for (const x of m.attackers || []) { const o = near(x.name, m, 40); if (o) fights.push({ kind: "in", o: this.mobDisp[o._k] || o, p }); }
+        for (const o of mobs) if (o.alive && o.target_id === m.gid) fights.push({ kind: "in", o: this.mobDisp[o._k] || o, p, mid: String(o.id ?? "") });
+      } else for (const x of m.attackers || []) { const o = near(x.name, m, 40); if (o) fights.push({ kind: "in", o: this.mobDisp[o._k] || o, p, mid: String(o.id ?? "") }); }
       if (m.tgt?.name && !/[dg]/.test(m.flags || "")) {
         const o = m.tgt_id ? mobs.find(q => q.alive && String(q.id) === m.tgt_id) : near(m.tgt.name, m, 40);
-        if (o) fights.push({ kind: "out", o: this.mobDisp[o._k] || o, p, c: color(m) });
+        if (o) fights.push({ kind: "out", o: this.mobDisp[o._k] || o, p, c: color(m), mid: String(o.id ?? "") });
       }
     }
     const labels = [];
+    // "fighting us" by the very mobs in the fights above (ids), not by name: with seven same-named mobs in view only
+    // the one that hits / is targeted is lit (by name only when the feed has no ids at all)
+    const hotIds = new Set(fights.map(f => f.mid).filter(Boolean));
+    const byIds = mobs.some(o => o.id != null) && hotIds.size > 0;
+    const gidName = new Map(ms.filter(m => m.gid).map(m => [String(m.gid), m.name]));
     for (const o of mobs) {
       const dm = this.mobDisp[o._k] || o, [X, Y] = this.toS(dm.x, dm.y); if (X < -30 || Y < -30 || X > W + 30 || Y > H + 30) continue;
-      const hot = o.alive && (atk.has(o.name) || tgt.has(o.name)), r = (o.kind === "player" ? 3.6 : 4.4) * (o.elite ? 1.25 : 1) * (hot ? 1.35 : 1);
+      const hot = o.alive && (byIds ? hotIds.has(String(o.id)) : (atk.has(o.name) || tgt.has(o.name))), r = (o.kind === "player" ? 3.6 : 4.4) * (o.elite ? 1.25 : 1) * (hot ? 1.35 : 1);
       if (o.kind !== "creature" && o.kind !== "player") {
         // objects (herbs, chests, quest items): a small teal diamond
         g.beginPath(); g.moveTo(X, Y - 5.5); g.lineTo(X + 5.5, Y); g.lineTo(X, Y + 5.5); g.lineTo(X - 5.5, Y); g.closePath();
@@ -502,7 +507,7 @@ export class MapView {
       g.globalAlpha = 1;
       const [a, b] = names(o), re = REACT[o.reaction] || [o.reaction || "", ""];
       this.hits.push({ X, Y, r, html: `<b>${esc(a)}</b>${b ? `<div class="en">${esc(b)}</div>` : ""}<div class="r">${o.level ? "L" + o.level + " · " : ""}${o.elite ? "精英 Elite · " : ""}${o.kind !== "creature" && o.kind !== "player" ? "物体 Object（草药、箱子、任务物品等）" : o.alive ? `${re[0]} ${re[1]}${o.hp != null ? " · 血量 HP " + o.hp + "%" : ""}${hot ? " · <b style='color:#ff6961'>正在和我们打 Fighting us</b>" : ""}` : (o.ours ? "被我们打死 Killed by us" + (o.loot && !o.looted ? " · 还没拾取 Loot waiting" : o.looted ? " · 已拾取 Looted" : "") : "已死 Dead")}</div>` +
-        (o.target ? `<div class="r">目标 Target：${esc(o.target)}</div>` : "") + (o.dist != null ? `<div class="r">离 ${esc(SHORT[sc.mobs_from] || "")} ${Math.round(o.dist)} 码 yd</div>` : "") });
+        (o.target ? `<div class="r">目标 Target：${esc(gidName.get(String(o.target_id)) || (o.target === "you" ? "?" : o.target))}</div>` : "") + (o.dist != null ? `<div class="r">离 ${esc(SHORT[sc.mobs_from] || "")} ${Math.round(o.dist)} 码 yd</div>` : "") });
       if (o.alive && o.reaction !== "friendly" && (o.kind === "creature" || o.kind === "player")) labels.push({ o, X, Y, r, hot });
     }
     const tgtBy = new Map();
